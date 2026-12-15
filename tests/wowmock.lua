@@ -566,13 +566,13 @@ function AH.GetAvailablePostCount(loc)
     return s and M.countInBags(s.id) or 0
 end
 
-local function post(loc, qty, unit, name)
+local function post(loc, qty, unit, name, duration)
     restricted(name)
     local s = M.bags[loc.bagID][loc.slotIndex]
     assert(s, "post from an empty slot")
     local id = s.id
     M.ah.posts = (M.ah.posts or {})
-    table.insert(M.ah.posts, { id = id, qty = qty, unit = unit })
+    table.insert(M.ah.posts, { id = id, qty = qty, unit = unit, duration = duration })
     if M.ah.ignorePost then return false end
     M.take(id, qty)
     local row = M.list(id, unit, qty, true)
@@ -585,12 +585,12 @@ local function post(loc, qty, unit, name)
 end
 function AH.PostCommodity(loc, duration, qty, unit)
     assert(duration >= 1 and duration <= 3, "bad duration")
-    return post(loc, qty, unit, "PostCommodity")
+    return post(loc, qty, unit, "PostCommodity", duration)
 end
 function AH.PostItem(loc, duration, qty, bid, buyout)
     assert(duration >= 1 and duration <= 3, "bad duration")
     assert(qty == 1, "item posts are one at a time")
-    return post(loc, qty, buyout, "PostItem")
+    return post(loc, qty, buyout, "PostItem", duration)
 end
 function AH.ConfirmPostCommodity() restricted("ConfirmPostCommodity") end
 function AH.ConfirmPostItem() restricted("ConfirmPostItem") end

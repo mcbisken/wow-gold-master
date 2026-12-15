@@ -14,7 +14,7 @@ UI.AddTab({
         f.skip = W.Button(f, "Skip item", 90, 24, function() ns.Post.Skip() end)
         f.skip:SetPoint("LEFT", f.start, "RIGHT", 6, 0)
         f.dur = W.Cycle(f, 120, { { 1, "Duration: 12 h" }, { 2, "Duration: 24 h" }, { 3, "Duration: 48 h" } },
-            function() return ns.db.settings.duration end, function(v) ns.db.settings.duration = v end)
+            function() return ns.db.settings.duration end, function(v) ns.Post.SetDuration(v) end)
         f.dur:SetPoint("LEFT", f.skip, "RIGHT", 6, 0)
 
         f.queue = W.Table(f, 726, 190, {

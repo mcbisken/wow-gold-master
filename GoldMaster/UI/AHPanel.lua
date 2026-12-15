@@ -65,7 +65,7 @@ local LISTS = {
     sell = {
         columns = {
             { title = "Item", width = 140, text = function(e) return UI.ItemText(e.id) end },
-            { title = "#", width = 30, align = "RIGHT", text = function(e) return e.count end },
+            { title = "#", width = 30, align = "RIGHT", text = function(e) return e.done and "" or e.count end },
             { title = "Price", width = 96, align = "RIGHT", text = function(e)
                 if e.done then return "|cff20ff20posted|r" end
                 if e.skip then return "|cff9d9d9d" .. e.skip .. "|r" end
@@ -247,7 +247,7 @@ local function build()
     })
     p.best, p.snipe, p.shop = unpack(p.tools.buy)
     p.duration = W.Cycle(body, 142, { { 1, "Duration: 12 h" }, { 2, "Duration: 24 h" }, { 3, "Duration: 48 h" } },
-        function() return settings().duration end, function(v) settings().duration = v end)
+        function() return settings().duration end, function(v) ns.Post.SetDuration(v) end)
     p.duration:SetHeight(20)
     p.duration.width = 142
     p.duration.tip = "How long new auctions last."

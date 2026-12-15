@@ -208,6 +208,16 @@ function Post.Next()
     priceCurrent()
 end
 
+-- Sets the auction duration (1 = 12 h, 2 = 24 h, 3 = 48 h). An item already priced and waiting for
+-- its click gets it too, so the next post uses what the button shows.
+function Post.SetDuration(v)
+    if v ~= 1 and v ~= 2 and v ~= 3 then return end
+    S().duration = v
+    local e = current()
+    if Post.state == "ready" and e and e.args then e.args[3] = v end
+    ns.emit("SETTING", "duration", v)
+end
+
 -- Entries still to post.
 function Post.Left()
     local n = 0
