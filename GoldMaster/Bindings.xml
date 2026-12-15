@@ -1,0 +1,20 @@
+<Bindings>
+    <Binding name="GOLDMASTER_BUY" header="GOLDMASTER" category="ADDONS">
+        GoldMaster_Binding("BUY")
+    </Binding>
+    <Binding name="GOLDMASTER_POST" category="ADDONS">
+        GoldMaster_Binding("POST")
+    </Binding>
+    <Binding name="GOLDMASTER_CANCEL" category="ADDONS">
+        GoldMaster_Binding("CANCEL")
+    </Binding>
+    <Binding name="GOLDMASTER_SCAN" category="ADDONS">
+        GoldMaster_Binding("SCAN")
+    </Binding>
+    <Binding name="GOLDMASTER_SNIPE" category="ADDONS">
+        GoldMaster_Binding("SNIPE")
+    </Binding>
+    <Binding name="GOLDMASTER_TOGGLE" category="ADDONS">
+        GoldMaster_Binding("TOGGLE")
+    </Binding>
+</Bindings>
