@@ -111,6 +111,21 @@ function Cancel.Click()
     return false
 end
 
+-- Makes c the next auction to cancel (a row click). Only between cancels.
+function Cancel.MoveFirst(c)
+    if Cancel.state ~= "ready" then return false end
+    for i, x in ipairs(Cancel.list) do
+        if x == c then
+            table.remove(Cancel.list, i)
+            table.insert(Cancel.list, 1, c)
+            ns.emit("CANCEL_LIST")
+            setState("ready", Cancel.message)
+            return true
+        end
+    end
+    return false
+end
+
 local function advance()
     table.remove(Cancel.list, 1)
     pendingID = nil

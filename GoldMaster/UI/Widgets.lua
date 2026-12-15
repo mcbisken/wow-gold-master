@@ -569,3 +569,84 @@ function W.BarChart(parent, width, height, count, caption)
     end
     return chart
 end
+
+---------------------------------------------------------------------------------------------------
+-- A row of tabs: tabs = { { key, label, width }, ... }. strip:Select(key) highlights one and calls
+-- onSelect(key); strip:SetLabel(key, text); strip:SetAlert(key, on) colours a tab green (something to do).
+---------------------------------------------------------------------------------------------------
+function W.TabStrip(parent, tabs, onSelect, height)
+    height = height or 22
+    local strip = CreateFrame("Frame", nil, parent)
+    strip.buttons = {}
+    local x = 0
+    for _, t in ipairs(tabs) do
+        local b = CreateFrame("Button", nil, strip, "BackdropTemplate")
+        b:SetSize(t.width or 80, height)
+        b:SetPoint("BOTTOMLEFT", x, 0)
+        W.Skin(b, C.panel, C.border)
+        local fs = W.Label(b, t.label, "small", C.text, "CENTER")
+        fs:SetPoint("LEFT", 3, 0)
+        fs:SetPoint("RIGHT", -3, 0)
+        fs:SetWordWrap(false)
+        b.label = fs
+        local line = b:CreateTexture(nil, "OVERLAY")
+        line:SetColorTexture(unpack(C.gold))
+        line:SetPoint("BOTTOMLEFT", 1, 1)
+        line:SetPoint("BOTTOMRIGHT", -1, 1)
+        line:SetHeight(2)
+        line:Hide()
+        b.line = line
+        b.key = t.key
+        b.tip = t.tip
+        b:SetScript("OnClick", function() strip:Select(t.key) end)
+        b:SetScript("OnEnter", function(self)
+            if not self.selected then self:SetBackdropColor(unpack(C.button)) end
+            if self.tip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        b:SetScript("OnLeave", function(self)
+            if not self.selected then self:SetBackdropColor(unpack(C.panel)) end
+            GameTooltip:Hide()
+        end)
+        strip.buttons[t.key] = b
+        x = x + (t.width or 80) + 3
+    end
+    strip:SetSize(math.max(1, x - 3), height)
+
+    local function paint(b)
+        b:SetBackdropColor(unpack(b.selected and C.buttonHover or C.panel))
+        b:SetBackdropBorderColor(unpack(b.selected and C.gold or C.border))
+        b.line:SetShown(b.selected)
+        if b.selected then b.label:SetTextColor(unpack(C.gold))
+        elseif b.alert then b.label:SetTextColor(unpack(C.green))
+        else b.label:SetTextColor(unpack(C.text)) end
+    end
+
+    function strip:Select(key, quiet)
+        if not self.buttons[key] then return end
+        self.selected = key
+        for k, b in pairs(self.buttons) do
+            b.selected = (k == key)
+            paint(b)
+        end
+        if onSelect and not quiet then ns.safe(onSelect, key) end
+    end
+
+    function strip:SetLabel(key, text)
+        local b = self.buttons[key]
+        if b then b.label:SetText(text) end
+    end
+
+    function strip:SetAlert(key, on)
+        local b = self.buttons[key]
+        if b then
+            b.alert = on and true or nil
+            paint(b)
+        end
+    end
+
+    return strip
+end

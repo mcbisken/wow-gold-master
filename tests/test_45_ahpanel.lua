@@ -1,0 +1,151 @@
+-- The auction house panel: tabs, collapse, row clicks that pick the next post or cancel.
+local M = MOCK
+
+local function panel() return GM.AHPanel.frame end
+
+TEST("auction house panel: each tab shows its own list, tools and action button", function()
+    M.openAH()
+    local p = panel()
+    CHECK(p and p:IsShown(), "panel shown with the auction house")
+    local action = { buy = "buy", sell = "post", cancel = "cancel", rise = "buy" }
+    for _, key in ipairs({ "buy", "sell", "cancel", "rise" }) do
+        M.click(p.tabs.buttons[key])
+        EQ(p.tab, key, "tab " .. key)
+        EQ(GM.db.settings.ahPanelTab, key, "remembered")
+        for k, t in pairs(p.lists) do EQ(t:IsShown(), k == key, key .. ": list " .. k) end
+        for k, buttons in pairs(p.tools) do
+            for _, b in ipairs(buttons) do EQ(b:IsShown(), k == key, key .. ": tools of " .. k) end
+        end
+        for _, kind in ipairs({ "buy", "post", "cancel" }) do
+            EQ(p[kind]:IsShown(), kind == action[key], key .. ": action " .. kind)
+        end
+    end
+    M.closeAH()
+    M.openAH()
+    EQ(panel().tab, "rise", "the open tab is kept")
+    M.click(p.collapse)
+    CHECK(not p.body:IsShown(), "collapsed")
+    CHECK(GM.db.settings.ahPanelCollapsed, "collapse remembered")
+    M.click(p.collapse)
+    CHECK(p.body:IsShown(), "open again")
+    GM.db.settings.ahPanel = false
+    GM.emit("SETTING", "ahPanel", false)
+    CHECK(not p:IsShown(), "setting off hides it")
+    GM.db.settings.ahPanel = true
+    GM.emit("SETTING", "ahPanel", true)
+    CHECK(p:IsShown(), "setting on shows it while the auction house is open")
+    GM.AHPanel.SelectTab("buy")
+end)
+
+TEST("auction house panel: the outlook tab lists items that might rise", function()
+    M.openAH()
+    local p = panel()
+    GM.AHPanel.SelectTab("rise")
+    M.advance(0.3)
+    local data = p.lists.rise.data
+    CHECK(type(data) == "table", "rise list filled")
+    GM.AHPanel.SelectTab("buy")
+end)
+
+TEST("panel sell list: a row click posts that item next, and the queue comes back for the rest", function()
+    HISTORY(13463, 5000, 5)
+    HISTORY(14047, 1000, 5)
+    HISTORY(4338, 1000, 5)
+    M.give(13463, 2, true)   -- 10000 worth: first
+    M.give(14047, 5, true)   -- 5000: second
+    M.give(4338, 3, true)    -- 3000: third
+    M.openAH()
+    local p = panel()
+    M.click(p.tabs.buttons.sell)
+    M.click(p.find)
+    M.advance(0.3)
+    local q = GM.Post.queue
+    EQ(#q, 3, "three to post")
+    EQ(q[1].id, 13463, "most valuable first")
+    EQ(GM.Post.state, "ready", "first priced")
+    EQ(p.tabs.buttons.sell.label:GetText(), "Sell 3", "tab counts what's left")
+    p.lists.sell.onClick(q[3], "LeftButton")
+    M.advance(0.3)
+    EQ(GM.Post.queue[GM.Post.index], q[3], "jumped to the clicked row")
+    EQ(GM.Post.state, "ready", "and priced it")
+    EQ(p.lists.sell.selected, q[3], "row marked")
+    M.click(p.post)
+    M.advance(0.3)
+    CHECK(q[3].done, "posted the clicked one")
+    EQ(GM.Post.queue[GM.Post.index], q[1], "back to the first, which was jumped over")
+    EQ(GM.Post.state, "ready", "ready again")
+    M.click(p.skip)
+    M.advance(0.3)
+    EQ(q[1].skip, "skipped", "skipped")
+    EQ(GM.Post.queue[GM.Post.index], q[2], "then the second")
+    M.click(p.post)
+    M.advance(0.3)
+    EQ(GM.Post.state, "done", "nothing left")
+    EQ(GM.Post.Left(), 0, "none left")
+    p.lists.sell.onClick(q[1], "LeftButton")
+    M.advance(0.3)
+    EQ(GM.Post.queue[GM.Post.index], q[1], "a skipped row can be clicked back in")
+    EQ(q[1].skip, nil, "no longer skipped")
+    EQ(GM.Post.state, "ready", "ready to post it")
+    p.lists.sell.onClick(q[2], "LeftButton")
+    EQ(GM.Post.queue[GM.Post.index], q[1], "a posted row can't be picked")
+    GM.AHPanel.SelectTab("buy")
+end)
+
+TEST("a post with no answer is skipped when moving on, so the queue doesn't loop back to it", function()
+    HISTORY(14047, 1000, 5)
+    HISTORY(4338, 1000, 5)
+    M.give(14047, 5, true)
+    M.give(4338, 3, true)
+    M.ah.ignorePost = true
+    M.openAH()
+    GM.Post.Build()
+    GM.Post.Start()
+    M.advance(0.2)
+    M.click(panel().post)
+    M.advance(12)
+    EQ(GM.Post.state, "stuck", "stuck")
+    local first = GM.Post.queue[1]
+    M.click(panel().post)
+    M.advance(0.3)
+    EQ(first.skip, "no answer", "marked")
+    EQ(GM.Post.queue[GM.Post.index], GM.Post.queue[2], "on to the next")
+end)
+
+TEST("panel cancel list: a row click cancels that auction next", function()
+    HISTORY(14047, 1000, 5)
+    HISTORY(4338, 1000, 5)
+    M.give(14047, 5, true)
+    M.give(4338, 3, true)
+    M.openAH()
+    local p = panel()
+    GM.Post.Build()
+    GM.Post.Start()
+    M.advance(0.2)
+    M.click(p.post)
+    M.advance(0.3)
+    M.click(p.post)
+    M.advance(0.3)
+    EQ(#M.ah.owned, 2, "two auctions up")
+    M.list(14047, 950, 10)
+    M.list(4338, 950, 10)
+    M.click(p.tabs.buttons.cancel)
+    M.click(p.check)
+    M.advance(0.5)
+    EQ(GM.Cancel.state, "ready", "ready: " .. tostring(GM.Cancel.message))
+    EQ(#GM.Cancel.list, 2, "both undercut")
+    EQ(p.tabs.buttons.cancel.label:GetText(), "Cancel 2", "tab counts them")
+    local second = GM.Cancel.list[2]
+    p.lists.cancel.onClick(second, "LeftButton")
+    EQ(GM.Cancel.list[1], second, "the clicked one is next")
+    M.advance(0.3)
+    EQ(p.lists.cancel.selected, second, "row marked")
+    CHECK(p.cancel:GetText():find(GM.Items.Name(second.id), 1, true), "the button names it")
+    M.restrictedCalls = {}
+    M.click(p.cancel)
+    EQ(M.restrictedCalls[1], "CancelAuction", "cancelled")
+    M.advance(0.3)
+    EQ(#GM.Cancel.list, 1, "one left")
+    CHECK(GM.Cancel.list[1] ~= second, "the other one")
+    GM.AHPanel.SelectTab("buy")
+end)

@@ -252,6 +252,8 @@ ns.DEFAULTS = {
         goldGoal = 0,              -- copper on all characters; 0 = no goal
         window = {},
         ahPanel = true,
+        ahPanelTab = "buy",        -- the auction house panel's open tab
+        ahPanelCollapsed = false,
         lastTab = "dashboard",
     },
     realms = {},

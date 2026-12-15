@@ -189,9 +189,44 @@ function Post.Start()
     Post.Next()
 end
 
+local function open(e) return e and not e.done and not e.skip end
+
+-- Moves to the next entry still to post: after the current one, then from the top (a row click can
+-- jump ahead of entries that are still waiting). Past the end when none is left.
 function Post.Next()
-    Post.index = Post.index + 1
+    local n = #Post.queue
+    local nextIndex, from = n + 1, Post.index
+    if from < 0 or from > n then from = 0 end
+    for step = 1, n do
+        local i = (from + step - 1) % n + 1
+        if open(Post.queue[i]) then
+            nextIndex = i
+            break
+        end
+    end
+    Post.index = nextIndex
     priceCurrent()
+end
+
+-- Entries still to post.
+function Post.Left()
+    local n = 0
+    for _, e in ipairs(Post.queue) do if open(e) then n = n + 1 end end
+    return n
+end
+
+-- Makes entry the next item to post (a row click), skipped or not. Not while a post is under way.
+function Post.JumpTo(entry)
+    if not ns.AH.open or Post.state == "posting" or Post.state == "confirm" then return false end
+    for i, e in ipairs(Post.queue) do
+        if e == entry and not e.done then
+            e.skip = nil
+            Post.index = i
+            priceCurrent()
+            return true
+        end
+    end
+    return false
 end
 
 function Post.Skip()
@@ -244,6 +279,7 @@ function Post.Click()
     elseif Post.state == "idle" or Post.state == "done" then
         Post.Start()
     elseif Post.state == "stuck" then
+        if e then e.skip = "no answer" end   -- so the queue doesn't come back round to it
         Post.Next()
     end
     return false
