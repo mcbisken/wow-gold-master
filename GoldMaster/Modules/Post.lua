@@ -38,6 +38,13 @@ function Post.Floor(itemID)
     return math.floor(floor + 0.5)
 end
 
+-- Retail's auction house takes whole silver only; C_AuctionHouse.SupportsCopperValues says whether
+-- this one takes copper. Prices are rounded down to what it accepts.
+function Post.Round(price)
+    if C_AuctionHouse.SupportsCopperValues() then return math.max(1, math.floor(price)) end
+    return math.max(100, math.floor(price / 100) * 100)
+end
+
 -- Price per unit to post at, given a live search result. Returns price or nil, reason.
 function Post.PriceFor(itemID, res)
     local s = S()
@@ -45,21 +52,21 @@ function Post.PriceFor(itemID, res)
     local market = ns.Prices.Market(itemID)
     if res and res.cheapest then
         local cut = math.max(s.undercut, math.floor(res.cheapest * (s.undercutPct or 0)))
-        local price = res.cheapest - cut
+        local price = Post.Round(res.cheapest - cut)
         if res.ownCheapest and res.ownCheapest <= res.cheapest then
             price = res.ownCheapest   -- we're already the cheapest: match ourselves, don't undercut
         end
         if price < floor then
             return nil, "cheapest is " .. ns.money(res.cheapest) .. ", under your floor " .. ns.money(floor)
         end
-        return math.max(1, price), "undercut"
+        return price, "undercut"
     end
     if market then
-        return math.max(floor, math.floor(market * s.noCompetitionPct)), "no competition"
+        return Post.Round(math.max(floor, market * s.noCompetitionPct)), "no competition"
     end
     local vendor = ns.Items.VendorSell(itemID)
     if vendor and vendor > 0 then
-        return math.floor(vendor * 3), "no data: 3x vendor"
+        return Post.Round(vendor * 3), "no data: 3x vendor"
     end
     return nil, "no price data (scan first)"
 end

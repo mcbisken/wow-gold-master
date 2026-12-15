@@ -38,9 +38,13 @@ end
 local function hookBrowse()
     if AH.hooked or not hooksecurefunc then return end
     AH.hooked = true
-    hooksecurefunc(C_AuctionHouse, "SendBrowseQuery", function()
+    local function foreign()
         if not ourBrowse then ns.emit("FOREIGN_BROWSE") end
-    end)
+    end
+    -- favourites and item-key searches answer through the browse results too
+    for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites", "SearchForItemKeys" }) do
+        if C_AuctionHouse[name] then hooksecurefunc(C_AuctionHouse, name, foreign) end
+    end
 end
 
 ---------------------------------------------------------------------------------------------------

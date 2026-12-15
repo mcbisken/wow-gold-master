@@ -57,7 +57,7 @@ function W.Window(name, title, width, height)
     close:SetPoint("TOPRIGHT", 2, 2)
     f.close = close
     f:Hide()
-    table.insert(UISpecialFrames, name)
+    if UISpecialFrames then table.insert(UISpecialFrames, name) end
     return f
 end
 

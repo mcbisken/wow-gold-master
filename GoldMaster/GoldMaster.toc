@@ -17,6 +17,7 @@ Data\Farms.lua
 Modules\Items.lua
 Modules\Prices.lua
 Modules\Alerts.lua
+Modules\Ledger.lua
 Modules\AH.lua
 Modules\Scanner.lua
 Modules\Deals.lua
@@ -27,7 +28,6 @@ Modules\Cancel.lua
 Modules\Crafting.lua
 Modules\Mail.lua
 Modules\Vendor.lua
-Modules\Ledger.lua
 Modules\Farm.lua
 Modules\Tooltip.lua
 Modules\Report.lua

@@ -55,7 +55,7 @@ local function add(tooltip, data)
     if issecretvalue and issecretvalue(itemID) then return end
     local count
     local owner = tooltip.GetOwner and tooltip:GetOwner()
-    if owner and owner.count and type(owner.count) == "number" then count = owner.count end
+    if type(owner) == "table" and type(owner.count) == "number" then count = owner.count end
     local lines = Tooltip.Lines(itemID, count)
     if #lines == 0 then return end
     if ns.Report then ns.Report.seen.tooltip = true end

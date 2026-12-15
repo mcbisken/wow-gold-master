@@ -99,8 +99,8 @@ end
 function UI.ItemText(id)
     local name, _, quality = ns.Items.Info(id)
     if not name then return "item:" .. tostring(id) end
-    local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
-    return (color and color.hex or "|cffffffff") .. name .. "|r"
+    local _, _, _, hex = C_Item.GetItemQualityColor(quality or 1)
+    return (hex and ("|c" .. hex) or "|cffffffff") .. name .. "|r"
 end
 
 function UI.ItemTooltip(id, tip)
