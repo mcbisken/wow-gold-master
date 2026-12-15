@@ -86,6 +86,8 @@ def main():
         if name.startswith("test_") and name.endswith(".lua"):
             load(os.path.join(HERE, name))()
     rt.execute("FINISH()")
+    if os.environ.get("GM_DUMP_METHODS"):
+        print("No-op widget methods: " + " ".join(sorted(g.MOCK.noopMethods.keys())))
 
     problems = []
     errs = list(g.MOCK.errors.values())

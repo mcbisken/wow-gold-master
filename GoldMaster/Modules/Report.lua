@@ -16,6 +16,7 @@ Report.CHECKS = {
     { key = "craft", text = "Opening a profession window fills the Crafting tab" },
     { key = "farm", text = "A farm session counts looted gold and items" },
     { key = "calendar", text = "The in-game calendar gave holiday dates for the price outlook" },
+    { key = "bank", text = "Opening the bank reads its items (Dashboard > Items, bags + bank)" },
 }
 
 local seen = {}
@@ -60,6 +61,13 @@ function Report.Text()
         has(C_MerchantFrame, "SellAllJunkItems"), has(C_TradeSkillUI, "GetRecipeSchematic"),
         has(C_AuctionHouse, "ReplicateItems"))
     add("Tooltip hook: %s", tostring(ns.Tooltip.hooked))
+    local inv = ns.charInfo.inv
+    local bankItems = 0
+    for _ in pairs(inv and inv.bank or {}) do bankItems = bankItems + 1 end
+    if inv and inv.bankT and bankItems > 0 then seen.bank = true end
+    add("Bank containers tried: %s (Enum.BagIndex %s). Bank read %s, %d kinds of item",
+        table.concat(ns.Inventory.BankIDs(), ","), (Enum and Enum.BagIndex) and "yes" or "NO",
+        ns.ago(inv and inv.bankT), bankItems)
     if ns.Outlook.calendar then seen.calendar = true end
     add("Item names indexed: %d. Calendar read: %s. Outlook rows: %d, investments: %d",
         ns.Names.Count(), ns.ago(ns.realm.calendarRead), #ns.Outlook.Build(),

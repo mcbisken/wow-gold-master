@@ -5,7 +5,7 @@ local W, UI = ns.W, ns.UI
 local prof = nil
 
 UI.AddTab({
-    key = "crafting", label = "Crafting",
+    key = "crafting", label = "Crafting", icon = "Interface\\Icons\\Trade_BlackSmithing",
     build = function(f)
         UI.Header(f, "Crafting profits")
         f.prof = W.Button(f, "All professions", 160, 22, function(self)

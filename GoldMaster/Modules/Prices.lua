@@ -40,6 +40,7 @@ local function touch(itemID, minPrice, qty, t)
     if not e then
         e = { d = {} }
         prices[itemID] = e
+        Prices.version = (Prices.version or 0) + 1   -- a new item: lists built from the database are stale
     end
     e.d = e.d or {}
     e.m, e.q, e.t = minPrice, qty, t
@@ -73,6 +74,7 @@ function Prices.CommitScan(seen, t)
     ns.realm.lastScan = t
     ns.realm.lastScanItems = n
     ns.realm.scans = (ns.realm.scans or 0) + 1
+    Prices.version = (Prices.version or 0) + 1
     ns.emit("PRICES_UPDATED")
     return n
 end

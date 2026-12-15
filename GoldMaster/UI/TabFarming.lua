@@ -68,7 +68,7 @@ function UI.FarmTooltip(tip, e)
 end
 
 UI.AddTab({
-    key = "farming", label = "Farming",
+    key = "farming", label = "Farming", icon = "Interface\\Icons\\Trade_Herbalism",
     build = function(f)
         UI.Header(f, "Farm session")
         f.toggle = W.Button(f, "Start session", 160, 26, function()

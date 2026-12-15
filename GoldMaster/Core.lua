@@ -1,7 +1,7 @@
 -- GoldMaster: core. Events, message bus, timers, saved variables, money and item helpers.
 local ADDON, ns = ...
 ns.name = ADDON
-ns.version = "1.1.0"
+ns.version = "1.2.0"
 
 local floor, format, tonumber, type, pairs, ipairs = math.floor, string.format, tonumber, type, pairs, ipairs
 
@@ -217,7 +217,8 @@ ns.DEFAULTS = {
     settings = {
         debug = false,
         tooltip = true,
-        tooltipShiftStack = true,
+        tooltipShiftStack = true,  -- hold Shift on a stack for the whole stack's price
+        tooltipOwned = true,       -- how many you own (bags, bank, alts) on item tooltips
         sound = true,
         flash = true,
         -- deals
@@ -233,7 +234,6 @@ ns.DEFAULTS = {
         minPricePct = 0.70,        -- never post below 70 % of market
         noCompetitionPct = 1.25,   -- price when nobody else sells it: market x 1.25
         vendorMargin = 1.15,       -- an item is worth listing when AH (after 5 % cut) pays 15 % over vendor
-        cancelUndercut = true,
         -- merchant
         autoRepair = true,
         autoSellJunk = true,
@@ -241,13 +241,15 @@ ns.DEFAULTS = {
         -- mail
         logMail = true,
         -- farming
-        farmAutoStart = false,
         farmHud = true,            -- gold-per-hour overlay during farm sessions
         -- price outlook
         outlookMinPrice = 500,     -- ignore items cheaper than this (copper)
         -- minimap
         minimap = { angle = 200 },
         minimapHidden = false,
+        -- window
+        uiScale = 1,
+        goldGoal = 0,              -- copper on all characters; 0 = no goal
         window = {},
         ahPanel = true,
         lastTab = "dashboard",

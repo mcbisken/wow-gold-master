@@ -6,7 +6,7 @@ local period = 7
 local CHART_DAYS = 14
 
 UI.AddTab({
-    key = "ledger", label = "Ledger",
+    key = "ledger", label = "Ledger", icon = "Interface\\Icons\\INV_Scroll_03",
     build = function(f)
         UI.Header(f, "Ledger")
         f.period = W.Cycle(f, 130, { { 1, "Today" }, { 7, "Last 7 days" }, { 30, "Last 30 days" }, { 90, "Last 90 days" } },
@@ -48,13 +48,32 @@ UI.AddTab({
         chart.scale:SetPoint("TOPRIGHT", -6, -4)
 
         f.chars = W.Table(f, 350, 170, {
-            { title = "Character", width = 150, text = function(c)
+            { title = "Character", width = 118, text = function(c)
                 local color = RAID_CLASS_COLORS and c.class and RAID_CLASS_COLORS[c.class]
                 return (color and color:WrapTextInColorCode(c.name or "?")) or (c.name or "?")
             end },
-            { title = "Gold", width = 110, align = "RIGHT", text = function(c) return ns.moneyShort(c.money) end },
-            { title = "Seen", width = 80, text = function(c) return ns.ago(c.updated) end },
+            { title = "Gold", width = 84, align = "RIGHT", text = function(c) return ns.moneyShort(c.money) end, sort = function(c) return c.money end },
+            { title = "Items", width = 84, align = "RIGHT", text = function(c)
+                if c.realmKey ~= ns.realmKey() then return "|cff9d9d9d-|r" end
+                local bags, bank = ns.Inventory.Value(c)
+                return bags and ns.moneyShort(bags + bank) or "|cff9d9d9d-|r"
+            end },
+            { title = "Seen", width = 56, text = function(c) return ns.ago(c.updated) end },
         })
+        f.chars.onEnter = function(c, tip)
+            tip:SetText(c.name or "?", 1, 0.82, 0.2)
+            tip:AddDoubleLine("Realm", (c.realm or "?"), 1, 1, 1, 1, 1, 1)
+            tip:AddDoubleLine("Gold", ns.money(c.money), 1, 1, 1, 1, 1, 1)
+            if c.realmKey == ns.realmKey() then
+                local bags, bank = ns.Inventory.Value(c)
+                if bags then
+                    tip:AddDoubleLine("Items in bags", ns.money(bags), 1, 1, 1, 1, 1, 1)
+                    tip:AddDoubleLine("Items in the bank", c.inv.bankT and ns.money(bank) or "|cff9d9d9dnot read yet|r", 1, 1, 1, 1, 1, 1)
+                end
+            else
+                tip:AddLine("Items are valued with this realm's prices only.", 0.6, 0.6, 0.6, true)
+            end
+        end
         f.chars:SetPoint("TOPLEFT", 4, -240)
 
         f.sales = W.Table(f, 356, 170, {

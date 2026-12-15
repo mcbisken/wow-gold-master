@@ -3,7 +3,7 @@ local _, ns = ...
 local W, UI = ns.W, ns.UI
 
 UI.AddTab({
-    key = "selling", label = "Sell & Cancel",
+    key = "selling", label = "Sell & Cancel", icon = "Interface\\Icons\\INV_Misc_Bag_07",
     build = function(f)
         UI.Header(f, "Sell")
         f.build = W.Button(f, "Find items to sell", 150, 24, function() ns.Post.Build() end)

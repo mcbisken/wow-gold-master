@@ -5,7 +5,7 @@ local W, UI = ns.W, ns.UI
 local filter = "all"
 
 UI.AddTab({
-    key = "deals", label = "Scan & Deals",
+    key = "deals", label = "Scan & Deals", icon = "Interface\\Icons\\INV_Misc_Spyglass_02",
     build = function(f)
         UI.Header(f, "Scan & Deals")
         f.scanBtn = W.Button(f, "Scan auction house", 170, 26, function() ns.Scanner.Start() end)

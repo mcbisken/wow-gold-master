@@ -15,7 +15,7 @@ end
 -- Lines for an item: { { left, right }, ... }
 function Tooltip.Lines(itemID, count)
     local lines = {}
-    count = (count and count > 1 and IsShiftKeyDown()) and count or 1
+    count = (count and count > 1 and ns.db.settings.tooltipShiftStack and IsShiftKeyDown()) and count or 1
     local mult = count > 1 and (" x" .. count) or ""
     local p = ns.Prices.Get(itemID)
     if p then
@@ -42,6 +42,12 @@ function Tooltip.Lines(itemID, count)
         local why = {}
         for _, r in ipairs(outlook.reasons) do why[#why + 1] = r.kind end
         lines[#lines + 1] = { "|cff20ff20Might rise|r", GREY .. table.concat(why, ", ") .. " (Price outlook tab)|r" }
+    end
+    if ns.db.settings.tooltipOwned and ns.Inventory then
+        local bags, bank, alts = ns.Inventory.Count(itemID)
+        if bags + bank + alts > 0 then
+            lines[#lines + 1] = { "You own", tostring(bags + bank + alts) .. GREY .. string.format(" (bags %d, bank %d, alts %d)|r", bags, bank, alts) }
+        end
     end
     for _, r in ipairs(ns.Crafting.ForOutput(itemID)) do
         if r.cost and #r.missing == 0 then

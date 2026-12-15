@@ -9,6 +9,7 @@ W.C = {
     gold = { 1, 0.82, 0.2, 1 }, text = { 0.92, 0.92, 0.92, 1 }, dim = { 0.6, 0.6, 0.6, 1 },
     button = { 0.18, 0.16, 0.10, 1 }, buttonHover = { 0.30, 0.25, 0.12, 1 }, row = { 1, 1, 1, 0.04 },
     select = { 1, 0.82, 0.2, 0.18 }, green = { 0.3, 1, 0.3, 1 }, red = { 1, 0.35, 0.35, 1 },
+    header = { 0.14, 0.12, 0.08, 1 }, card = { 0.09, 0.09, 0.11, 1 }, track = { 1, 1, 1, 0.06 },
 }
 local C = W.C
 local BACKDROP = {
@@ -140,7 +141,10 @@ function W.MoneySetting(parent, label, key, tip)
     fs:SetPoint("LEFT")
     local e = W.Edit(holder, 110, function(self, text)
         local v = ns.parseMoney(text)
-        if v then ns.db.settings[key] = v end
+        if v then
+            ns.db.settings[key] = v
+            ns.emit("SETTING", key, v)
+        end
         self:SetText(ns.money(ns.db.settings[key], true))
     end)
     e:SetPoint("LEFT", 190, 0)
@@ -167,7 +171,10 @@ function W.NumberSetting(parent, label, key, scale, tip)
     fs:SetPoint("LEFT")
     local e = W.Edit(holder, 70, function(self, text)
         local v = tonumber((text:gsub("%%", "")))
-        if v then ns.db.settings[key] = v / scale end
+        if v then
+            ns.db.settings[key] = v / scale
+            ns.emit("SETTING", key, v / scale)
+        end
         self:SetText(tostring(math.floor(ns.db.settings[key] * scale * 100 + 0.5) / 100))
     end)
     e:SetPoint("LEFT", 190, 0)
@@ -175,7 +182,14 @@ function W.NumberSetting(parent, label, key, scale, tip)
     e:SetScript("OnShow", fill)
     fill(e)
     holder.edit = e
-    if tip then holder.tip = tip end
+    if tip then
+        e:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     return holder
 end
 
@@ -218,6 +232,15 @@ function W.Table(parent, width, height, columns, rowHeight)
         h:SetSize(col.width, rowHeight)
         local fs = W.Label(h, col.title, "small", C.gold, col.align or "LEFT")
         fs:SetAllPoints()
+        if col.sort then
+            local arrow = h:CreateTexture(nil, "OVERLAY")
+            arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+            arrow:SetSize(9, 8)
+            if col.align == "RIGHT" then arrow:SetPoint("LEFT", h, "LEFT", 2, 0) else arrow:SetPoint("RIGHT", h, "RIGHT", -2, 0) end
+            arrow:Hide()
+            h.arrow = arrow
+        end
+        col.header = h
         h:SetScript("OnClick", function()
             if not col.sort then return end
             if t.sortCol == i then t.sortDesc = not t.sortDesc else t.sortCol, t.sortDesc = i, true end
@@ -275,9 +298,40 @@ function W.Table(parent, width, height, columns, rowHeight)
     end)
     local empty = W.Label(t, "", nil, C.dim, "CENTER")
     empty:SetPoint("CENTER")
+    empty:SetWidth(width - 40)
+    empty:SetWordWrap(true)
     t.emptyLabel = empty
 
+    -- scrollbar: a thin track on the right edge with a thumb sized to the visible share; click the track
+    -- to page up or down
+    local track = CreateFrame("Button", nil, t)
+    track:SetPoint("TOPRIGHT", -1, -rowHeight - 3)
+    track:SetSize(5, height - rowHeight - 6)
+    local tbg = track:CreateTexture(nil, "BACKGROUND")
+    tbg:SetAllPoints()
+    tbg:SetColorTexture(unpack(C.track))
+    local thumb = track:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.55)
+    thumb:SetWidth(5)
+    track.thumb = thumb
+    track.length = height - rowHeight - 6
+    track:SetScript("OnClick", function()
+        local _, cy = GetCursorPosition()
+        local _, ty = thumb:GetCenter()
+        local scale = track:GetEffectiveScale() or 1
+        local dir = (cy and ty and cy / scale > ty) and 1 or -1
+        t:GetScript("OnMouseWheel")(t, dir * math.max(1, math.floor(t.visible / 3)))
+    end)
+    t.track = track
+
     function t:Sort()
+        for i, c in ipairs(self.columns) do
+            if c.header and c.header.arrow then
+                c.header.arrow:SetShown(self.sortCol == i)
+                if self.sortDesc then c.header.arrow:SetTexCoord(0, 0.5625, 0, 1)
+                else c.header.arrow:SetTexCoord(0, 0.5625, 1, 0) end
+            end
+        end
         local col = self.columns[self.sortCol or 0]
         if not col or not col.sort then return end
         local desc = self.sortDesc
@@ -316,6 +370,23 @@ function W.Table(parent, width, height, columns, rowHeight)
             end
         end
         self.emptyLabel:SetText(#self.data == 0 and (self.emptyText or "") or "")
+        local n, track = #self.data, self.track
+        if n > self.visible then
+            local len = track.length
+            local size = math.max(12, len * self.visible / n)
+            local maxOffset = n - self.visible
+            track.thumb:ClearAllPoints()
+            track.thumb:SetHeight(size)
+            track.thumb:SetPoint("TOP", track, "TOP", 0, -(len - size) * self.offset / maxOffset)
+            track:Show()
+        else
+            track:Hide()
+        end
+    end
+
+    -- sort by column i (descending unless asc) before the first SetData
+    function t:SortBy(i, asc)
+        self.sortCol, self.sortDesc = i, not asc
     end
 
     return t
@@ -344,4 +415,157 @@ function W.CopyBox(title, text)
     f:Show()
     f.edit:SetFocus()
     f.edit:HighlightText()
+end
+
+---------------------------------------------------------------------------------------------------
+-- A stat card: a dim caption over a big value, with an optional small line under it.
+---------------------------------------------------------------------------------------------------
+function W.Card(parent, caption, width, height, icon)
+    local c = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    c:SetSize(width, height or 58)
+    W.Skin(c, C.card)
+    local accent = c:CreateTexture(nil, "ARTWORK")
+    accent:SetColorTexture(unpack(C.gold))
+    accent:SetPoint("TOPLEFT", 1, -1)
+    accent:SetPoint("BOTTOMLEFT", 1, 1)
+    accent:SetWidth(2)
+    local x = 10
+    if icon then
+        local ic = c:CreateTexture(nil, "ARTWORK")
+        ic:SetTexture(icon)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ic:SetSize(18, 18)
+        ic:SetPoint("TOPLEFT", 10, -8)
+        x = 34
+    end
+    local cap = W.Label(c, caption, "small", C.dim)
+    cap:SetPoint("TOPLEFT", x, -10)
+    local v = W.Label(c, "", "big", C.text)
+    v:SetPoint("TOPLEFT", 10, -28)
+    v:SetPoint("RIGHT", -8, 0)
+    v:SetWordWrap(false)
+    c.value = v
+    local sub = W.Label(c, "", "small", C.dim)
+    sub:SetPoint("BOTTOMLEFT", 10, 6)
+    sub:SetPoint("RIGHT", -8, 0)
+    sub:SetWordWrap(false)
+    c.sub = sub
+    return c
+end
+
+---------------------------------------------------------------------------------------------------
+-- A progress bar: bar:SetProgress(fraction, text)
+---------------------------------------------------------------------------------------------------
+function W.ProgressBar(parent, width, height)
+    local b = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    b:SetSize(width, height or 16)
+    W.Skin(b, { 0, 0, 0, 0.5 })
+    local fill = b:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMLEFT", 1, 1)
+    fill:SetColorTexture(0.85, 0.65, 0.1, 0.85)
+    local shine = b:CreateTexture(nil, "OVERLAY")
+    shine:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    shine:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+    shine:SetHeight(math.floor((height or 16) / 2))
+    shine:SetColorTexture(1, 1, 1, 0.12)
+    local text = W.Label(b, "", "small", C.text, "CENTER")
+    text:SetPoint("CENTER")
+    b.fill, b.text = fill, text
+    function b:SetProgress(frac, label)
+        frac = math.max(0, math.min(1, frac or 0))
+        self.fill:SetWidth(math.max(1, (width - 2) * frac))
+        self.fill:SetShown(frac > 0)
+        self.text:SetText(label or "")
+    end
+    return b
+end
+
+---------------------------------------------------------------------------------------------------
+-- A bar chart: chart:SetValues(values, opts). values = list of numbers (nil = no bar). Bars grow from
+-- the bottom, or from a middle line when opts.signed (negatives red). opts.color = { r, g, b }.
+-- opts.labels = { [i] = text } for hover; opts.format(v) formats the scale and hovers.
+---------------------------------------------------------------------------------------------------
+function W.BarChart(parent, width, height, count, caption)
+    local chart = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    chart:SetSize(width, height)
+    W.Skin(chart, { 0, 0, 0, 0.35 })
+    chart.bars = {}
+    local top, bottom = 20, 6
+    local bw = (width - 16) / count
+    for i = 1, count do
+        local hit = CreateFrame("Frame", nil, chart)
+        hit:SetSize(bw, height - top - bottom)
+        hit:SetPoint("BOTTOMLEFT", 8 + (i - 1) * bw, bottom)
+        hit:EnableMouse(true)
+        local bar = chart:CreateTexture(nil, "ARTWORK")
+        bar:SetColorTexture(1, 1, 1, 1)
+        bar:SetWidth(math.max(1, bw - 3))
+        bar.x = 8 + (i - 1) * bw + 1
+        hit:SetScript("OnEnter", function(self)
+            local tip = chart.tips and chart.tips[i]
+            if tip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        chart.bars[i] = bar
+    end
+    local mid = chart:CreateTexture(nil, "BORDER")
+    mid:SetColorTexture(1, 1, 1, 0.15)
+    mid:SetHeight(1)
+    chart.mid = mid
+    local cl = W.Label(chart, caption or "", "small", C.dim)
+    cl:SetPoint("TOPLEFT", 6, -4)
+    chart.caption = cl
+    chart.scale = W.Label(chart, "", "small", C.dim, "RIGHT")
+    chart.scale:SetPoint("TOPRIGHT", -6, -4)
+
+    function chart:SetValues(values, opts)
+        opts = opts or {}
+        local max = 0
+        for i = 1, count do
+            local v = values[i]
+            if v then max = math.max(max, math.abs(v)) end
+        end
+        if max == 0 then max = 1 end
+        local fmt = opts.format or tostring
+        local span = height - top - bottom
+        self.mid:ClearAllPoints()
+        if opts.signed then
+            self.mid:SetPoint("LEFT", self, "BOTTOMLEFT", 4, bottom + span / 2)
+            self.mid:SetPoint("RIGHT", self, "BOTTOMRIGHT", -4, bottom + span / 2)
+        else
+            self.mid:SetPoint("LEFT", self, "BOTTOMLEFT", 4, bottom)
+            self.mid:SetPoint("RIGHT", self, "BOTTOMRIGHT", -4, bottom)
+        end
+        local col = opts.color or { 0.95, 0.75, 0.2 }
+        self.tips = {}
+        for i, bar in ipairs(self.bars) do
+            local v = values[i]
+            bar:ClearAllPoints()
+            if v then
+                local base = opts.signed and (bottom + span / 2) or bottom
+                local h = math.max(1, math.abs(v) / max * (opts.signed and span / 2 or span))
+                bar:SetHeight(h)
+                if v >= 0 then
+                    bar:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", bar.x, base)
+                    if opts.signed then bar:SetVertexColor(0.3, 0.9, 0.3, 0.9) else bar:SetVertexColor(col[1], col[2], col[3], 0.9) end
+                else
+                    bar:SetPoint("TOPLEFT", self, "BOTTOMLEFT", bar.x, base)
+                    bar:SetVertexColor(0.9, 0.3, 0.3, 0.9)
+                end
+                if opts.highlight == i then bar:SetVertexColor(1, 1, 1, 0.95) end
+                bar:Show()
+                self.tips[i] = ((opts.labels and opts.labels[i]) and (opts.labels[i] .. ": ") or "") .. fmt(v)
+            else
+                bar:Hide()
+                self.tips[i] = opts.labels and opts.labels[i] and (opts.labels[i] .. ": no data") or nil
+            end
+        end
+        self.scale:SetText("max " .. fmt(max))
+    end
+    return chart
 end

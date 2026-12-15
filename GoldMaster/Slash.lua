@@ -4,22 +4,29 @@ local _, ns = ...
 local HELP = {
     "/gold - open the window",
     "/gold scan - scan the auction house",
-    "/gold deals | snipe | sell | craft | outlook | farm | ledger | settings - open a tab",
+    "/gold deals | snipe | sell | craft | outlook | farm | ledger | prices | settings - open a tab",
     "/gold farm start|stop - farm session",
-    "/gold price <item> - price check",
+    "/gold price <item> - price check (and /gold prices <item> opens it in the Prices tab)",
+    "/gold goal <gold> - set a gold goal for all characters (0 = none)",
     "/gold collect - collect gold from the open mailbox",
     "/gold report - diagnostics to copy after testing",
 }
 
 local TABS = { deals = "deals", snipe = "sniper", sniper = "sniper", sell = "selling", post = "selling",
     cancel = "selling", craft = "crafting", crafting = "crafting", ledger = "ledger", settings = "settings",
-    dashboard = "dashboard", outlook = "outlook", invest = "outlook" }
+    dashboard = "dashboard", outlook = "outlook", invest = "outlook", prices = "prices", lookup = "prices" }
+
+function ns.PriceCheck(id)
+    ns.print("%s:", ns.Items.Link(id))
+    local lines = ns.Tooltip.Lines(id)
+    if #lines == 0 then print("   no price data yet") end
+    for _, l in ipairs(lines) do print("   " .. l[1] .. ": " .. l[2]) end
+end
 
 local function priceCheck(text)
     local id = ns.UI.ResolveItem(text)
     if not id then ns.print("Unknown item: %s", text) return end
-    ns.print("%s:", ns.Items.Link(id))
-    for _, l in ipairs(ns.Tooltip.Lines(id)) do print("   " .. l[1] .. ": " .. l[2]) end
+    ns.PriceCheck(id)
 end
 
 SLASH_GOLDMASTER1 = "/gold"
@@ -38,6 +45,18 @@ SlashCmdList.GOLDMASTER = function(msg)
         else ns.UI.Show("farming") end
     elseif cmd == "price" or cmd == "pc" then
         priceCheck(rest)
+    elseif cmd == "prices" and rest ~= "" then
+        local id = ns.UI.ResolveItem(rest)
+        if id then ns.UI.ShowPrice(id) else ns.print("Unknown item: %s", rest) end
+    elseif cmd == "goal" then
+        local g = tonumber((rest:gsub("[gG,%s]", "")))
+        if not g or g < 0 then
+            ns.print("Usage: /gold goal 10000 (gold, 0 = no goal). Now: %s.", ns.money(ns.db.settings.goldGoal))
+        else
+            ns.db.settings.goldGoal = math.floor(g * 10000)
+            ns.emit("SETTING", "goldGoal", ns.db.settings.goldGoal)
+            ns.print(g > 0 and "Gold goal set to %s." or "Gold goal cleared.", ns.money(ns.db.settings.goldGoal))
+        end
     elseif cmd == "collect" then
         ns.Mail.Collect(true)
     elseif cmd == "report" then

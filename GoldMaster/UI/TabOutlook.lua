@@ -46,7 +46,7 @@ function UI.OutlookTooltip(tip, row)
 end
 
 UI.AddTab({
-    key = "outlook", label = "Price outlook",
+    key = "outlook", label = "Price outlook", icon = "Interface\\Icons\\Spell_Holy_MindVision",
     build = function(f)
         UI.Header(f, "Price outlook")
         f.filter = W.Cycle(f, 160, { { "all", "Show: all reasons" }, { "craft", "Show: craft demand" },

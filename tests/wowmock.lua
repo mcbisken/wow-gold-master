@@ -57,12 +57,16 @@ end
 -- Frames
 ---------------------------------------------------------------------------------------------------
 local eventFrames = {}
+M.noopMethods = {}   -- widget methods the mock doesn't implement (listed with GM_DUMP_METHODS=1)
 local Frame = {}
 Frame.__index = function(self, k)
     local v = rawget(Frame, k)
     if v ~= nil then return v end
     -- any other widget method is a no-op returning nothing (fields stay nil)
-    if type(k) == "string" and k:match("^%u") then return function() end end
+    if type(k) == "string" and k:match("^%u") then
+        M.noopMethods[k] = true
+        return function() end
+    end
     return nil
 end
 

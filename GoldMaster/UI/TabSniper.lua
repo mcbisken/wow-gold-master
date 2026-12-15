@@ -7,7 +7,7 @@ local lastCheck = {}   -- itemID -> cheapest seen by the sniper
 ns.listen("SNIPE_CHECK", function(id, res) lastCheck[id] = res and (res.cheapest or false) end)
 
 UI.AddTab({
-    key = "sniper", label = "Sniper",
+    key = "sniper", label = "Sniper", icon = "Interface\\Icons\\Ability_Marksmanship",
     build = function(f)
         UI.Header(f, "Sniper")
         UI.Note(f, "Add items with the most you'll pay per unit. While sniping, the ticked items are searched over and over; "
