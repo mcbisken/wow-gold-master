@@ -441,13 +441,13 @@ function W.Card(parent, caption, width, height, icon)
     local cap = W.Label(c, caption, "small", C.dim)
     cap:SetPoint("TOPLEFT", x, -10)
     local v = W.Label(c, "", "big", C.text)
-    v:SetPoint("TOPLEFT", 10, -28)
-    v:SetPoint("RIGHT", -8, 0)
+    v:SetPoint("TOPLEFT", 10, -26)
+    v:SetPoint("TOPRIGHT", -8, -26)
     v:SetWordWrap(false)
     c.value = v
     local sub = W.Label(c, "", "small", C.dim)
     sub:SetPoint("BOTTOMLEFT", 10, 6)
-    sub:SetPoint("RIGHT", -8, 0)
+    sub:SetPoint("BOTTOMRIGHT", -8, 6)
     sub:SetWordWrap(false)
     c.sub = sub
     return c

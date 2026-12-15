@@ -11,7 +11,7 @@ UI.AddTab({
     build = function(f)
         UI.Header(f, "Dashboard")
         local function card(i, caption, icon)
-            local c = W.Card(f, caption, CARD_W, 58, icon)
+            local c = W.Card(f, caption, CARD_W, 62, icon)
             c:SetPoint("TOPLEFT", 4 + (i - 1) * (CARD_W + GAP), -28)
             return c
         end
@@ -22,11 +22,11 @@ UI.AddTab({
         f.week = card(5, "Last 7 days (net)", "Interface\\Icons\\INV_Misc_Coin_05")
 
         f.goal = W.ProgressBar(f, 722, 16)
-        f.goal:SetPoint("TOPLEFT", 4, -94)
+        f.goal:SetPoint("TOPLEFT", 4, -96)
         f.goalHint = W.Label(f, "Set a gold goal in Settings (or /gold goal 10000) to see your progress here.", "small", W.C.dim)
-        f.goalHint:SetPoint("TOPLEFT", 6, -96)
+        f.goalHint:SetPoint("TOPLEFT", 6, -98)
         f.scan = W.Label(f, "", nil, W.C.text)
-        f.scan:SetPoint("TOPLEFT", 4, -120)
+        f.scan:SetPoint("TOPLEFT", 4, -122)
         f.scan:SetWidth(720)
 
         local dl = W.Label(f, "Best deals from the last scan", nil, W.C.gold)
