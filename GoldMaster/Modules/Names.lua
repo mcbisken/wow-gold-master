@@ -74,7 +74,7 @@ function Names.IndexAll()
     local i = 0
     walking = true
     local function step()
-        local stop = math.min(i + 250, #ids)
+        local stop = math.min(i + 100, #ids)
         for k = i + 1, stop do
             local id = ids[k]
             if not Names.Learn(id) and not pending[id] then
@@ -83,7 +83,7 @@ function Names.IndexAll()
             end
         end
         i = stop
-        if i < #ids then ns.after(0.1, step) else walking = false end
+        if i < #ids then ns.after(0.5, step) else walking = false end
     end
     step()
 end

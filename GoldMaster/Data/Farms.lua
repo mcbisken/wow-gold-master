@@ -1,15 +1,17 @@
 -- Farm guide data for WoW: Forever, collected from public gold guides in December 2026.
 --
 -- Gold per hour: every figure is quoted with its source, date and basis, never as fact.
---   timed  someone played the farm for an hour or more and counted the result
---   model  drop chance x kills (or nodes) per hour x auction prices, not played
---   claim  a range the page gives without saying how it was measured
+--   timed     the source says it was played and timed (one hour or more)
+--   reported  a named player's result with a date, as the source credits it (not necessarily timed)
+--   model     drop chance x kills (or nodes) per hour x auction prices, not played
+--   claim     a range the page gives without saying how it was measured
 -- Several of these sites sell gold or boosts; their ranges run high and often disagree with each other.
 -- Figures are in gold per hour (weekly farms: gold per week). Prices move every day; your own sessions
 -- (Farming tab) and the "at your prices" estimate are the numbers to trust on your realm.
 --
--- Items are { classic itemID, "Name" }: the ID is checked against the name in game, and Forever-only
--- items have no ID and are looked up by name (see Modules/Names.lua).
+-- Items are { itemID, "Name" }: every ID and name here was checked on Wowhead's Forever database
+-- (Dec 2026) and is checked again in game. Items without a known Forever ID are { nil, "Name" } and are
+-- looked up by name among the items your scans have seen (see Modules/Names.lua).
 --
 -- model = { rate, per, drops = { { item, chance, count } } }: only where a guide gives a drop chance and
 -- a kill/node rate. It covers the named drops only: coin, greys and random greens come on top.
@@ -67,7 +69,7 @@ ns.FARMS = {
         note = "Any class. Powerful Mojo fell from 1-3g (2 Dec) to well under 1g by mid-December (wowbis), so newer hours make less.",
         items = { I.runecloth, I.mojo },
         gph = {
-            { 94, 94, "vk", "timed", "Frostadamus, 2 Dec, with world buffs" },
+            { 94, 94, "vk", "reported", "Frostadamus, 2 Dec, with world buffs" },
             { 50, 94, "wb", "timed", "about 50 while learning; 94 in one buffed hour (2 Dec)" },
             { 50, 95, "gc", "claim", "first try a little over 50, buffed almost 100" },
         },
@@ -79,7 +81,7 @@ ns.FARMS = {
         note = "Ore, herbs and Runecloth mobs; the Greater Shadow Protection recipe drops here. Black Lotus spawns.",
         items = { I.arcane, I.thorium, I.lotus, I.runecloth },
         gph = {
-            { 86, 86, "vk", "timed", "28 Nov" },
+            { 86, 86, "vk", "reported", "28 Nov" },
             { 67, 86, "wb", "timed", "86 over two hours with Mining (28 Nov); retests 67-75; about 40 without Mining" },
         },
     },
@@ -89,7 +91,7 @@ ns.FARMS = {
         note = "Any class. Essence of Water about 15-16% per kill, plus Elemental Water and Globes of Water.",
         items = { I.ewater, I.elemwater, I.globewater },
         gph = {
-            { 70, 70, "wb", "claim", "about 70 reported on an empty spot; 75-100 claims untimed" },
+            { 70, 70, "wb", "reported", "about 70 on an empty spot; 75-100 claims untimed" },
             { 55, 55, "wb", "model", "90 kills an hour" },
         },
         model = { rate = 90, per = "kills", src = "wb", drops = { { I.ewater, 0.155, 1 } } },
@@ -101,7 +103,7 @@ ns.FARMS = {
         items = { I.felhide, I.rugged },
         gph = {
             { 48, 60, "wb", "timed", "about 48 in an ordinary hour, about 60 with seven hides" },
-            { 60, 63, "vk", "timed", "NickTew, 2 Dec" },
+            { 60, 63, "vk", "reported", "NickTew, 2 Dec" },
             { 30, 60, "gc", "claim", nil },
         },
         model = { rate = 180, per = "skins", src = "wb", drops = { { I.felhide, 0.024, 1 } } },
@@ -129,12 +131,12 @@ ns.FARMS = {
         model = { rate = 18, per = "kills", src = "wb", drops = { { I.devilsaur, 1, 2 } } },
     },
     {
-        key = "frostsabers", name = "Frostsabers (skinning)", zone = "Winterspring", where = "Frostsaber Rock",
-        level = "59-61", kind = "gathering", needs = "Skinning",
+        key = "frostsabers", name = "Frostsabers (skinning)", zone = "Winterspring", where = nil,
+        level = "60", kind = "gathering", needs = "Skinning",
         note = "Rugged Leather and Frostsaber Leather.",
         items = { I.rugged, I.frostsaber },
         gph = {
-            { 60, 63, "vk", "timed", "Frostadamus, 26 Nov" },
+            { 60, 63, "vk", "reported", "Frostadamus, 26 Nov" },
             { 27, 40, "gc", "claim", nil },
         },
     },
@@ -171,7 +173,7 @@ ns.FARMS = {
         level = "55+", kind = "mobs",
         note = "Essence of Air. The source doesn't say where; Silithus is the classic spot.",
         items = { I.eair, I.elemair },
-        gph = { { 60, 70, "vk", "timed", "Civerste, 20 Nov, a good hour" } },
+        gph = { { 60, 70, "vk", "reported", "Civerste, 20 Nov, a good hour" } },
     },
     {
         key = "elementalloops", name = "Winterspring and Silithus elemental loops", zone = "Winterspring", where = "elementals and furbolgs",
@@ -181,8 +183,8 @@ ns.FARMS = {
         gph = { { 60, 95, "bq", "claim", "Hunter, Rogue, Fury Warrior, Feral Druid" } },
     },
     {
-        key = "eplwater", name = "Water elementals", zone = "Eastern Plaguelands", where = "lakes",
-        level = "58-60", kind = "mobs",
+        key = "eplwater", name = "Water elementals", zone = "Eastern Plaguelands", where = nil,
+        level = "60", kind = "mobs",
         note = "Essence of Water and Elemental Water.",
         items = { I.ewater, I.elemwater },
         gph = { { 25, 60, "cc", "claim", "added 28 Nov" } },
@@ -256,7 +258,7 @@ ns.FARMS = {
         key = "hyjalfishing", name = "Hyjal elemental water pools", zone = "Mount Hyjal", where = "elemental water pools",
         level = "60", kind = "gathering", needs = "Fishing, Luremaster",
         items = {},
-        gph = { { 50, 50, "vk", "timed", "Kaghoegaming, 29 Nov" } },
+        gph = { { 50, 50, "vk", "reported", "Kaghoegaming, 29 Nov" } },
     },
     ---------------------------------------------------------------------------------------- dungeons, solo
     {
@@ -266,7 +268,7 @@ ns.FARMS = {
         items = { I.brilliant },
         gph = {
             { 112, 112, "wb", "timed", "one timed hour, 7 Dec; 106 disenchanting (9 Dec); pickpocket only 45-55" },
-            { 88, 88, "vk", "timed", "with Relic Coffer keys, Sqwurrelly, 4 Dec" },
+            { 88, 88, "vk", "reported", "with Relic Coffer keys, Sqwurrelly, 4 Dec" },
             { 70, 100, "cc", "claim", "two-boss route, 7 Dec" },
             { 45, 65, "gc", "claim", "pickpocketing" },
         },
@@ -277,8 +279,8 @@ ns.FARMS = {
         note = "Disenchant the boss blues. The graveyard zombie farm was dead by mid-November.",
         items = { I.radiant },
         gph = {
-            { 95, 105, "vk", "timed", "Feral Druid with Enchanting, Spottman, 4 Dec; 65-75 without" },
-            { 89, 89, "vk", "timed", "Rogue with Enchanting, Atixus, 3 Dec" },
+            { 95, 105, "vk", "reported", "Feral Druid with Enchanting, Spottman, 4 Dec; 65-75 without" },
+            { 89, 89, "vk", "reported", "Rogue with Enchanting, Atixus, 3 Dec" },
             { 85, 85, "wb", "timed", "Warrior, averaged over eight hours" },
         },
     },
@@ -288,7 +290,8 @@ ns.FARMS = {
         note = "Since 7 Dec the tribute chest only rewards players present at the kill.",
         items = {},
         gph = {
-            { 55, 90, "wb", "timed", "about 85 timed; beginners nearer 75" },
+            { 85, 85, "wb", "timed", "beginners nearer 75" },
+            { 55, 90, "wb", "claim", "range" },
             { 55, 90, "gc", "claim", nil },
             { 55, 90, "cc", "claim", nil },
             { 50, 75, "lf", "claim", nil },
@@ -300,7 +303,7 @@ ns.FARMS = {
         note = "The sources disagree by 2x on this one; wowbis says the 60 floor is the best supported number.",
         items = { I.felcloth, I.thorium, I.dreamfoil, I.gromsblood, I.arcane, I.ewater },
         gph = {
-            { 60, 90, "wb", "timed", "Shadow Priest bosses and books" },
+            { 60, 90, "wb", "claim", "Shadow Priest bosses and books; the 60 floor is better supported" },
             { 55, 85, "lf", "claim", "lasher and jump runs" },
             { 95, 145, "bq", "claim", "jump runs" },
         },
@@ -310,7 +313,7 @@ ns.FARMS = {
         level = "60", kind = "dungeon", needs = "Scepter of Celebras; Priest, Warlock, Hunter or Warrior",
         items = { I.elemearth, I.blindweed },
         gph = {
-            { 45, 55, "wb", "timed", "about 45 Priest, Warlock, Hunter; 50-55 Warrior" },
+            { 45, 55, "wb", "reported", "about 45 Priest, Warlock, Hunter; 50-55 Warrior" },
             { 45, 55, "gc", "claim", nil },
             { 70, 105, "bq", "claim", "four-boss loop" },
         },
@@ -319,7 +322,7 @@ ns.FARMS = {
         key = "shapers", name = "Shaper's Terrace full pull", zone = "Shaper's Terrace", where = "full pull",
         level = "60", kind = "dungeon", needs = "Mage",
         items = {},
-        gph = { { 100, 100, "vk", "timed", "Solheim Gaming, 29 Nov" } },
+        gph = { { 100, 100, "vk", "reported", "Solheim Gaming, 29 Nov" } },
     },
     {
         key = "blackmaw", name = "Blackmaw Hold elites", zone = "Azshara", where = "Blackmaw Hold",
@@ -327,7 +330,7 @@ ns.FARMS = {
         note = "The non-elite Devotee pulls were hotfixed to 0 gold on 16 Nov: kill the elites.",
         items = {},
         gph = {
-            { 80, 90, "vk", "timed", "Warrior, Hardaek, 2 Dec" },
+            { 80, 90, "vk", "reported", "Warrior, Hardaek, 2 Dec" },
             { 35, 50, "lf", "claim", "7-boss group runs" },
         },
     },
@@ -353,7 +356,7 @@ ns.FARMS = {
         key = "smarmory", name = "Scarlet Monastery Armory and Cathedral", zone = "Scarlet Monastery", where = "Armory, Cathedral",
         level = "60", kind = "dungeon", needs = "Protection Paladin, Scarlet Key",
         items = { I.mageweave, I.silk },
-        gph = { { 35, 70, "wb", "timed", "gear-dependent; 80-100 claims uncorroborated" } },
+        gph = { { 35, 70, "wb", "claim", "gear-dependent; 80-100 claims uncorroborated" } },
     },
     {
         key = "dmnhyenas", name = "Dire Maul North hyena pulls", zone = "Dire Maul", where = "Dire Maul North",
@@ -366,7 +369,7 @@ ns.FARMS = {
         level = "60", kind = "dungeon", needs = "Hunter",
         note = "Measured before the 4 Dec Hunter nerfs: expect less now.",
         items = {},
-        gph = { { 52, 52, "vk", "timed", "Topfrag, 30 Nov, before the Hunter nerfs" } },
+        gph = { { 52, 52, "vk", "reported", "Topfrag, 30 Nov, before the Hunter nerfs" } },
     },
     ---------------------------------------------------------------------------------------- levelling
     {
@@ -385,7 +388,7 @@ ns.FARMS = {
         level = "38-39", kind = "mobs",
         note = "Burning Charm prices tripled in the November update (conquestcapped). Thundering and Cresting Exiles nearby make less.",
         items = { I.burningcharm, I.elemfire, I.coal, I.thunderingcharm, I.elemair },
-        gph = { { 10, 14, "cc", "model", "about 100 kills an hour" } },
+        gph = { { 14, 14, "cc", "model", "14s 34c a kill x about 100 kills an hour" } },
         model = { rate = 100, per = "kills", src = "cc",
                   drops = { { I.burningcharm, 0.34, 1 }, { I.elemfire, 0.11, 1 }, { I.coal, 0.12, 1 } } },
     },
@@ -393,7 +396,7 @@ ns.FARMS = {
         key = "owlbeasts", name = "Owlbeasts", zone = "The Hinterlands", where = "Primitive and Savage Owlbeasts",
         level = "42-47", kind = "mobs",
         items = { I.giantegg, I.plume, I.hamsteak },
-        gph = { { 10, 14, "cc", "model", "about 100 kills an hour" } },
+        gph = { { 12, 12, "cc", "model", "11s 64c a kill x about 100 kills an hour" } },
         model = { rate = 100, per = "kills", src = "cc",
                   drops = { { I.giantegg, 0.50, 1 }, { I.hamsteak, 0.07, 1 }, { I.plume, 0.08, 1 } } },
     },
@@ -401,7 +404,7 @@ ns.FARMS = {
         key = "tanarisrocs", name = "Rocs", zone = "Tanaris", where = "Roc and Fire Roc",
         level = "41-45", kind = "mobs",
         items = { I.giantegg, I.buzzwing, I.plume },
-        gph = { { 10, 14, "cc", "model", "about 100 kills an hour" } },
+        gph = { { 10, 10, "cc", "model", "10s 49c a kill x about 100 kills an hour" } },
         model = { rate = 100, per = "kills", src = "cc",
                   drops = { { I.giantegg, 0.33, 1 }, { I.buzzwing, 0.38, 1 }, { I.plume, 0.05, 1 } } },
     },
@@ -409,7 +412,7 @@ ns.FARMS = {
         key = "rockelementals", name = "Rock elementals", zone = "Badlands", where = "Rock Elementals",
         level = "37-40", kind = "mobs",
         items = { I.elemearth, I.jagged, I.lifeless },
-        gph = { { 10, 14, "cc", "model", "about 100 kills an hour" } },
+        gph = { { 7, 7, "cc", "model", "7s 19c a kill x about 100 kills an hour" } },
         model = { rate = 100, per = "kills", src = "cc",
                   drops = { { I.jagged, 0.35, 1 }, { I.lifeless, 0.48, 1 }, { I.elemearth, 0.10, 1 } } },
     },
@@ -418,7 +421,7 @@ ns.FARMS = {
         level = "30-39", kind = "mobs",
         items = {},
         gph = {
-            { 13, 14, "vk", "timed", "zezsigaming, 20 Nov" },
+            { 13, 14, "vk", "reported", "zezsigaming, 20 Nov" },
             { 12, 13, "wb", "claim", "Hillsbrad coast, same level" },
         },
     },
@@ -427,7 +430,7 @@ ns.FARMS = {
         level = "20-29", kind = "mobs",
         items = {},
         gph = {
-            { 8, 10, "vk", "timed", "RageGamingVideos, 29 Nov" },
+            { 8, 10, "vk", "reported", "RageGamingVideos, 29 Nov" },
             { 8, 10, "wb", "claim", nil },
         },
     },
@@ -436,7 +439,7 @@ ns.FARMS = {
         key = "lwsalt", name = "Leatherworking salt cooldown", zone = "-", where = "craft every 71 hours",
         level = "60", kind = "weekly", needs = "Leatherworking",
         items = {},
-        weekly = { { 118, 118, "vk", "timed", "per character, four creators, 23-26 Nov" } },
+        weekly = { { 118, 118, "vk", "reported", "per character, four creators, 23-26 Nov" } },
     },
     {
         key = "bootybayweekly", name = "Booty Bay weekly satchel", zone = "Stranglethorn Vale", where = "Pix Xizzix, Booty Bay docks",
@@ -444,7 +447,7 @@ ns.FARMS = {
         note = "Clear the three Dire Maul wings' last bosses for Ancient Elven Curiosities.",
         items = {},
         weekly = {
-            { 31, 31, "vk", "timed", "average of 15-22 Nov readings" },
+            { 31, 31, "vk", "reported", "average of 15-22 Nov readings" },
             { 24, 24, "lf", "claim", "about 24 per character a reset" },
         },
     },

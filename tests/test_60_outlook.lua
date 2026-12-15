@@ -1,7 +1,8 @@
 -- Price outlook: reasons, events from the calendar, vendor caps, forecast expiry, investments.
 local M = MOCK
 
-M.item(9206, { name = "Elixir of Giants", quality = 1, sell = 500, commodity = true })
+M.item(9206, { name = "Elixir of Greater Strength", quality = 1, sell = 500, commodity = true })
+M.item(8838, { name = "Sungrass", quality = 1, sell = 60, commodity = true })
 M.item(8846, { name = "Gromsblood", quality = 1, sell = 100, commodity = true })
 M.item(13466, { name = "Plaguebloom", quality = 1, sell = 100, commodity = true })
 M.item(13468, { name = "Black Lotus", quality = 2, sell = 1000, commodity = true })
@@ -48,7 +49,7 @@ end
 TEST("craft demand: a reagent of a profitable learned recipe, stronger when the product rises", function()
     AT(DEC15, function()
         fresh()
-        M.recipes = { [1] = { name = "Major Mana Potion", out = 13444, mats = { { 13463, 3 }, { 13467, 2 } } } }
+        M.recipes = { [1] = { name = "Major Mana Potion", out = 13444, mats = { { 13463, 2 }, { 13467, 1 } } } }
         M.fire("TRADE_SKILL_SHOW")
         M.advance(1)
         CHECK(GM.db.recipes[1], "learned recipe stored account-wide")
@@ -70,16 +71,38 @@ TEST("craft demand: a reagent of a profitable learned recipe, stronger when the 
     end)
 end)
 
-TEST("classic recipes count before you've learned them", function()
+TEST("listed Forever recipes count before you've learned them", function()
     AT(DEC15, function()
         fresh()
         HISTORY(9206, 20000, 10)
         HISTORY(8846, 1000, 10)
-        HISTORY(13466, 1000, 10)
-        local k, row = kinds(13466)
-        CHECK(k.craft, "Plaguebloom: Elixir of Giants pays")
-        CHECK(row and row.reasons[1].text:find("classic recipe"), "labelled classic")
-        CHECK(k.forecast, "and the tracker expected a rise (until 11 Jan)")
+        HISTORY(8838, 1000, 10)
+        local k, row = kinds(8838)
+        CHECK(k.craft, "Sungrass: Elixir of Greater Strength pays")
+        CHECK(row and row.reasons[1].text:find("Elixir of Greater Strength"), "Forever's name for it")
+        CHECK(row and row.reasons[1].text:find("Wowhead"), "labelled as a listed recipe")
+        EQ(row and row.ceiling, 1000 + 20000 * 0.95 - 2000, "crafters' ceiling: price + margin per unit")
+        local kg = kinds(8846)
+        CHECK(kg.craft and kg.forecast, "Gromsblood: craft, and the tracker expected a rise (until 11 Jan)")
+    end)
+end)
+
+TEST("a thin craft margin alone doesn't list an item", function()
+    AT(DEC15, function()
+        fresh()
+        HISTORY(9206, 2150, 10)   -- 2042 after the cut, materials 2000: 42c of room
+        HISTORY(8846, 1000, 10)
+        HISTORY(8838, 1000, 10)
+        CHECK(not kinds(8838).craft, "4% headroom isn't listed on its own")
+    end)
+end)
+
+TEST("cheap but still falling isn't listed as cheap", function()
+    AT(DEC15, function()
+        fresh()
+        local e = SERIES(4338, 20, function(d) return d <= 2 and 600 or 1000 end)
+        e.m = 600
+        CHECK(not kinds(4338).cheap, "a sliding price is cheap for a reason")
     end)
 end)
 
@@ -145,8 +168,12 @@ TEST("events: the calendar's dates win, published dates fill in outside its wind
         for _, o in ipairs(GM.Outlook.Events()) do if o.def.key == "dmf" then first = first or o end end
         EQ(first.start, GM.Outlook.EpochDay(2027, 1, 5), "same date with March shown")
         M.calendarShown = nil
-        -- no calendar: published dates
+        -- the calendar answering with no holidays at all isn't trusted over the published dates
         GM.Outlook.calendar = nil
+        M.holidays = {}
+        M.fire("CALENDAR_UPDATE_EVENT_LIST")
+        EQ(GM.Outlook.calendar, nil, "an empty answer is ignored")
+        -- no calendar: published dates
         local fb
         for _, o in ipairs(GM.Outlook.Events()) do if o.def.key == "dmf" then fb = fb or o end end
         EQ(fb.start, GM.Outlook.EpochDay(2027, 1, 4), "fallback date")

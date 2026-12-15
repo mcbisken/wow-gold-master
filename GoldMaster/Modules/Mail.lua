@@ -17,13 +17,15 @@ end
 
 -- Item name -> itemID (sale mails only carry the name): the shared name index, or a walk over the price
 -- database when the name isn't indexed yet.
+local misses = {}   -- names not found during this mailbox visit (random-suffix gear never is)
 local function idFromName(name)
     if not name then return nil end
     local id = ns.Names.Find(name)
-    if id then return id end
+    if id or misses[name] then return id end
     for itemID in pairs(ns.realm.prices) do
         if ns.Names.Learn(itemID) == name then return itemID end
     end
+    misses[name] = true
     return nil
 end
 
@@ -109,6 +111,7 @@ function Mail.Stop() Mail.collecting = false end
 
 ns.on("MAIL_SHOW", function()
     Mail.open = true
+    wipe(misses)
     ns.emit("MAIL_OPEN", true)
 end)
 

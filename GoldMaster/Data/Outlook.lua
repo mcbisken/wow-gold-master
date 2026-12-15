@@ -1,14 +1,16 @@
 -- Data for the price outlook ("what might get more expensive, and why"). The outlook's main reasons come
 -- from your own scans and recipes (Modules/Outlook.lua); this file adds what a scan can't see:
---   recipes      classic raid-consumable recipes, so craft demand works before you've learned them.
---                Forever has 600+ custom recipes and may have changed these: a recipe you've learned
---                (opened in your profession window) replaces the classic one for the same item.
+--   recipes      raid-consumable recipes as Wowhead's Forever database lists them (Dec 2026), so craft
+--                demand works before you've learned them. Forever changed several from classic (flasks
+--                take 20 + 6 herbs, Major Mana 2 + 1). Vials are left out (cheap vendor items). A recipe
+--                you've learned (opened in your profession window) replaces the listed one.
 --   raid         consumables raiders use up every week (the raids opened 9 Dec 2026)
 --   events       world events with item demand, and their dates as a fallback when the in-game
 --                calendar hasn't answered
 --   forecasts    a price tracker's published outlook: one realm, dated, and it expires
 --   caps         items a vendor reportedly sells at a fixed price, which caps what they sell for
--- Items are { classic itemID, "Name" } (checked against the name in game) or { nil, "Name" }.
+-- Items are { itemID, "Name" } (IDs and names checked on Wowhead's Forever database, Dec 2026, and again
+-- in game) or { nil, "Name" } when the Forever ID isn't known.
 local _, ns = ...
 
 local I = {
@@ -18,7 +20,7 @@ local I = {
     ghostmush = { 8845, "Ghost Mushroom" }, stranglekelp = { 3820, "Stranglekelp" },
     stonescale = { 13423, "Stonescale Oil" }, blackmouth = { 6370, "Blackmouth Oil" },
     elemfire = { 7068, "Elemental Fire" }, living = { 12803, "Living Essence" }, eundeath = { 12808, "Essence of Undeath" },
-    eearth = { 7076, "Essence of Earth" },
+    eearth = { 7076, "Essence of Earth" }, elemearth = { 7067, "Elemental Earth" },
     thoriumore = { 10620, "Thorium Ore" }, thoriumbar = { 12359, "Thorium Bar" }, arcane = { 12363, "Arcane Crystal" },
     arcanite = { 12360, "Arcanite Bar" }, ironore = { 2772, "Iron Ore" }, mithril = { 3858, "Mithril Ore" },
     runecloth = { 14047, "Runecloth" }, mooncloth = { 14342, "Mooncloth" }, silk = { 4306, "Silk Cloth" },
@@ -29,11 +31,11 @@ local I = {
     brilliant = { 14344, "Large Brilliant Shard" }, illusion = { 16204, "Illusion Dust" },
     titans = { 13510, "Flask of the Titans" }, wisdom = { 13511, "Flask of Distilled Wisdom" },
     supreme = { 13512, "Flask of Supreme Power" }, chromatic = { 13513, "Flask of Chromatic Resistance" },
-    mongoose = { 13452, "Elixir of the Mongoose" }, giants = { 9206, "Elixir of Giants" },
+    mongoose = { 13452, "Elixir of the Mongoose" }, giants = { 9206, "Elixir of Greater Strength" },
     gae = { 13454, "Greater Arcane Elixir" }, majormana = { 13444, "Major Mana Potion" },
     majorheal = { 13446, "Major Healing Potion" }, gfpp = { 13457, "Greater Fire Protection Potion" },
     gnpp = { 13458, "Greater Nature Protection Potion" }, freeaction = { 5634, "Free Action Potion" },
-    stoneshield = { 13455, "Greater Stoneshield Potion" }, superiordef = { 13445, "Elixir of Superior Defense" },
+    stoneshield = { 13455, "Greater Stoneshield Potion" }, superiordef = { 13445, "Elixir of Greater Defense" },
     mightyrage = { 13442, "Mighty Rage Potion" }, lip = { 3387, "Limited Invulnerability Potion" },
     shadowpower = { 9264, "Elixir of Shadow Power" },
     pincer = { 8393, "Scorpok Pincer" }, boarlung = { 8392, "Blasted Boar Lung" }, basilisk = { 8394, "Basilisk Brain" },
@@ -45,27 +47,29 @@ local I = {
 
 ns.OUTLOOK = {}
 
--- { output, quantity made, { { reagent, count }, ... } }
+-- { output, quantity made, { { reagent, count }, ... }, recipe spell ID }
+-- From the recipe spell pages on wowhead.com/forever (Dec 2026); Major Healing Potion has no Forever page
+-- and is the classic recipe.
 ns.OUTLOOK.recipes = {
-    { I.titans, 1, { { I.gromsblood, 30 }, { I.stonescale, 10 }, { I.lotus, 1 } } },
-    { I.wisdom, 1, { { I.dreamfoil, 30 }, { I.icecap, 10 }, { I.lotus, 1 } } },
-    { I.supreme, 1, { { I.dreamfoil, 30 }, { I.silversage, 10 }, { I.lotus, 1 } } },
-    { I.chromatic, 1, { { I.icecap, 30 }, { I.silversage, 10 }, { I.lotus, 1 } } },
-    { I.mongoose, 1, { { I.silversage, 2 }, { I.plaguebloom, 2 } } },
-    { I.giants, 1, { { I.gromsblood, 1 }, { I.plaguebloom, 1 } } },
-    { I.gae, 1, { { I.dreamfoil, 3 }, { I.silversage, 1 } } },
-    { I.majormana, 1, { { I.dreamfoil, 3 }, { I.icecap, 2 } } },
-    { I.majorheal, 1, { { I.sansam, 2 }, { I.silversage, 1 } } },
-    { I.gfpp, 1, { { I.elemfire, 1 }, { I.dreamfoil, 1 } } },
-    { I.gnpp, 1, { { I.living, 1 }, { I.dreamfoil, 1 } } },
-    { I.freeaction, 1, { { I.blackmouth, 2 }, { I.stranglekelp, 1 } } },
-    { I.stoneshield, 1, { { I.stonescale, 3 }, { I.thoriumore, 1 } } },
-    { I.superiordef, 1, { { I.stonescale, 2 }, { I.sungrass, 1 } } },
-    { I.mightyrage, 1, { { I.gromsblood, 3 } } },
-    { I.lip, 1, { { I.blindweed, 2 }, { I.ghostmush, 1 } } },
-    { I.shadowpower, 1, { { I.ghostmush, 3 } } },
-    { I.arcanite, 1, { { I.thoriumbar, 1 }, { I.arcane, 1 } } },
-    { I.thoriumbar, 1, { { I.thoriumore, 1 } } },
+    { I.titans, 1, { { I.gromsblood, 20 }, { I.stonescale, 6 }, { I.lotus, 1 } }, 17635 },
+    { I.wisdom, 1, { { I.dreamfoil, 20 }, { I.icecap, 6 }, { I.lotus, 1 } }, 17636 },
+    { I.supreme, 1, { { I.dreamfoil, 20 }, { I.silversage, 6 }, { I.lotus, 1 } }, 17637 },
+    { I.chromatic, 1, { { I.icecap, 20 }, { I.silversage, 6 }, { I.lotus, 1 } }, 17638 },
+    { I.mongoose, 1, { { I.silversage, 2 }, { I.plaguebloom, 2 } }, 17571 },
+    { I.giants, 1, { { I.sungrass, 1 }, { I.gromsblood, 1 } }, 11472 },
+    { I.gae, 1, { { I.dreamfoil, 2 }, { I.silversage, 1 } }, 17573 },
+    { I.majormana, 1, { { I.dreamfoil, 2 }, { I.icecap, 1 } }, 17580 },
+    { I.majorheal, 1, { { I.sansam, 2 }, { I.silversage, 1 } }, 17556 },
+    { I.gfpp, 1, { { I.elemfire, 1 }, { I.dreamfoil, 1 } }, 17574 },
+    { I.gnpp, 1, { { I.elemearth, 1 }, { I.dreamfoil, 1 } }, 17576 },
+    { I.freeaction, 1, { { I.blackmouth, 2 }, { I.stranglekelp, 1 } }, 6624 },
+    { I.stoneshield, 1, { { I.stonescale, 3 }, { I.thoriumore, 1 } }, 17570 },
+    { I.superiordef, 1, { { I.stonescale, 2 }, { I.sungrass, 1 } }, 17554 },
+    { I.mightyrage, 1, { { I.gromsblood, 2 } }, 17552 },
+    { I.lip, 1, { { I.blindweed, 2 }, { I.ghostmush, 1 } }, 3175 },
+    { I.shadowpower, 1, { { I.ghostmush, 2 } }, 11476 },
+    { I.arcanite, 1, { { I.thoriumbar, 1 }, { I.arcane, 1 } }, 17187 },
+    { I.thoriumbar, 1, { { I.thoriumore, 1 } }, 16153 },
 }
 
 -- Used up by raiders every week.

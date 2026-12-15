@@ -4,7 +4,7 @@ local _, ns = ...
 local W, UI = ns.W, ns.UI
 
 local KIND = { mobs = "Mobs", gathering = "Gathering", dungeon = "Dungeon", weekly = "Weekly" }
-local BASIS = { timed = "timed", model = "modelled", claim = "no method given" }
+local BASIS = { timed = "timed", reported = "player-reported", model = "modelled", claim = "no method given" }
 local filter = "all"
 local selectedKey
 
@@ -102,7 +102,7 @@ UI.AddTab({
             { "weekly", "Show: weekly" } },
             function() return filter end, function(v) filter = v; UI.Refresh("farming") end)
         f.filter:SetPoint("TOPRIGHT", f.items, "BOTTOMRIGHT", 0, -8)
-        UI.Note(f, "\"Guides\" quotes public guides (grey: no timed source; the tooltip has every figure with its source "
+        UI.Note(f, "\"Guides\" quotes public guides (grey: only bare claims; the tooltip has every figure with its source "
             .. "and date). \"Your prices\" values the named drops at your realm's prices. \"You\" is what your own "
             .. "sessions made. Trust your own number over the guides.", g, 0, -4, 560)
         f.guide = W.Table(f, 726, 236, {

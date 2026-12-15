@@ -22,7 +22,7 @@ TEST("farm guide data: every figure has a known source, sane ranges and named it
         for _, g in ipairs(list or {}) do
             CHECK(GM.FARM_SOURCES[g[3]], f.key .. " source " .. tostring(g[3]))
             CHECK(type(g[1]) == "number" and type(g[2]) == "number" and g[1] <= g[2], f.key .. " range")
-            CHECK(g[4] == "timed" or g[4] == "model" or g[4] == "claim", f.key .. " basis")
+            CHECK(g[4] == "timed" or g[4] == "reported" or g[4] == "model" or g[4] == "claim", f.key .. " basis")
         end
         for _, ref in ipairs(f.items or {}) do
             CHECK(type(ref) == "table" and type(ref[2]) == "string", f.key .. " item has a name")

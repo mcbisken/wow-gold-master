@@ -65,7 +65,7 @@ local function readCalendar()
     -- the calendar UI may be showing another month: offsets are relative to it
     local base = (now.year * 12 + now.month) - (shown.year * 12 + shown.month)
     local cal = { from = Outlook.EpochDay(now.year, now.month, 1) }
-    local seen = {}
+    local seen, holidays = {}, 0
     for k = 0, 2 do
         local offset = base + k
         local info = C_Calendar.GetMonthInfo(offset)
@@ -77,6 +77,7 @@ local function readCalendar()
                     local title = e and e.title
                     if title and not secret(title) and not secret(e.calendarType) and e.calendarType == "HOLIDAY"
                         and e.startTime and e.endTime then
+                        holidays = holidays + 1
                         for _, ev in ipairs(DATA.events) do
                             if title:find(ev.match, 1, true) then
                                 local s = Outlook.EpochDay(e.startTime.year, e.startTime.month, e.startTime.monthDay)
@@ -94,7 +95,9 @@ local function readCalendar()
             end
         end
     end
-    if cal.to then
+    -- an answer without any holiday is the calendar not having loaded yet (or not sharing them): keep
+    -- the published dates rather than trusting an empty window
+    if cal.to and holidays > 0 then
         Outlook.calendar = cal
         ns.realm.calendarRead = time()
         Outlook.Invalidate()
@@ -139,8 +142,8 @@ end
 ---------------------------------------------------------------------------------------------------
 local function settings() return ns.db.settings end
 
--- All recipes to consider: learned ones on any character of the account, then classic ones for
--- products none of them makes. { name, out, q, mats = { [id] = count }, classic }
+-- All recipes to consider: learned ones on any character of the account, then the listed ones (Data/
+-- Outlook.lua) for products none of them makes. { name, out, q, mats = { [id] = count }, listed }
 local function allRecipes()
     local list, outputs = {}, {}
     local function addLearned(r)
@@ -161,7 +164,7 @@ local function allRecipes()
                 if not id then ok = false break end
                 mats[id] = (mats[id] or 0) + m[2]
             end
-            if ok then list[#list + 1] = { name = c[1][2], out = out, q = c[2], mats = mats, classic = true } end
+            if ok then list[#list + 1] = { name = ns.Names.Label(c[1]), out = out, q = c[2], mats = mats, listed = true } end
         end
     end
     return list
@@ -234,20 +237,25 @@ function Outlook.Evaluate(id, ctx)
         table.sort(uses, function(a, b) return a.margin / a.perCraft > b.margin / b.perCraft end)
         local u = uses[1]
         local name = u.recipe.name or ns.Items.Name(u.recipe.out)
+        row.ceiling = now + math.floor(u.margin / u.perCraft)
+        local headroom = row.ceiling / now - 1
         local text = string.format("Goes into %s (%d per craft), which sells for %s over its materials%s",
-            name, u.perCraft, ns.money(math.floor(u.margin)), u.recipe.classic and " (classic recipe)" or "")
-        local weight = 2
+            name, u.perCraft, ns.money(math.floor(u.margin)), u.recipe.listed and " (recipe from Wowhead's Forever database)" or "")
+        -- a thin margin is a weak reason: crafters can't pay much more than today
+        local weight = headroom >= 0.15 and 2 or 1
         if u.outTrend and u.outTrend >= 0.05 and (p.trend or 0) < u.outTrend then
             text = text .. string.format("; %s is up %s in 3 days and this hasn't followed yet", name, pctText(u.outTrend))
-            weight = 3
+            weight = weight + 1
         end
         if #uses > 1 then text = text .. string.format(" (and %d more profitable crafts)", #uses - 1) end
-        reason("craft", weight, text .. ".")
-        row.ceiling = now + math.floor(u.margin / u.perCraft)
+        text = text .. string.format(". Crafters can pay up to %s (%s) before it stops paying.", ns.money(row.ceiling),
+            pctText(headroom))
+        reason("craft", weight, text)
     end
 
     -- own history
-    if row.long and longDays >= 7 then
+    -- cheap only counts while it isn't still falling: a sliding price is cheap for a reason
+    if row.long and longDays >= 7 and not (p.trend and p.trend <= -0.10) then
         local under = 1 - now / row.long
         if under >= 0.15 then
             reason("cheap", under >= 0.30 and 3 or 2, string.format("%s under its 30-day level (%s, %d days of prices).",
@@ -322,9 +330,11 @@ function Outlook.Evaluate(id, ctx)
     -- only the raid note isn't enough
     if #row.reasons == 1 and row.reasons[1].kind == "raid" then return nil end
 
-    -- target: back to its usual level, or the tracker's figure, never past a vendor's price
+    -- target: back to its usual level, or the tracker's figure, else what crafters can pay; never past a
+    -- vendor's price
     local target = row.long
     if fcPct then target = math.max(target or 0, math.floor(now * (1 + fcPct))) end
+    if (not target or target <= now) and row.ceiling then target = row.ceiling end
     if cap and target then target = math.min(target, cap) end
     if target and target > now then
         row.target = target
@@ -338,8 +348,9 @@ local cache
 function Outlook.Invalidate() cache = nil end
 
 function Outlook.Build()
-    if cache then return cache end
     local today = ns.today()
+    local minPrice = settings().outlookMinPrice or 0
+    if cache and cache.day == today and cache.minPrice == minPrice then return cache end
     local expires = parseDay(DATA.forecasts.expires)
     local ctx = {
         today = today,
@@ -361,7 +372,6 @@ function Outlook.Build()
             end
         end
     end
-    local minPrice = settings().outlookMinPrice or 0
     local hidden = ns.realm.outlookHide
     local rows = {}
     -- items with fewer than 3 days of prices can only qualify through the data above: skip the rest
@@ -385,13 +395,14 @@ function Outlook.Build()
         if a.score ~= b.score then return a.score > b.score end
         return (a.gain or 0) > (b.gain or 0)
     end)
+    rows.day, rows.minPrice = today, minPrice
     cache = rows
     return rows
 end
 
 function Outlook.Filtered(kind)
     local rows = Outlook.Build()
-    if not kind or kind == "all" then return rows end
+    if not kind or kind == "all" then return ns.copy(rows) end
     local out = {}
     for _, r in ipairs(rows) do if r.kinds[kind] then out[#out + 1] = r end end
     return out

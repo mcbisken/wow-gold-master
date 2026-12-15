@@ -169,7 +169,7 @@ end
 local GOLD = 10000
 
 -- The guide's quoted figures for a farm, summed up: { lo, hi, mid (median of the sources' midpoints, in
--- copper), timed (true if any source timed it), weekly }.
+-- copper), timed (true if any figure is more than a bare claim: timed, player-reported or modelled), weekly }.
 function Farm.GuideRange(f)
     local list = f.gph or f.weekly
     if not list or #list == 0 then return nil end
@@ -178,7 +178,7 @@ function Farm.GuideRange(f)
         lo = math.min(lo, g[1])
         hi = math.max(hi, g[2])
         mids[#mids + 1] = (g[1] + g[2]) / 2
-        if g[4] == "timed" then timed = true end
+        if g[4] ~= "claim" then timed = true end   -- something more than a bare claim
     end
     table.sort(mids)
     local n = #mids
