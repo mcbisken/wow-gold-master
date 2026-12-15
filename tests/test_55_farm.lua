@@ -10,12 +10,16 @@ end
 
 TEST("farm guide data: every figure has a known source, sane ranges and named items", function()
     local keys, n = {}, 0
-    local kinds = { mobs = true, gathering = true, dungeon = true, weekly = true }
+    local kinds = { mobs = true, skinning = true, gathering = true, dungeon = true, weekly = true }
+    local profs = { Herbalism = true, Mining = true, Fishing = true, ["Herb/Mining"] = true }
     for _, f in ipairs(GM.FARMS) do
         n = n + 1
         CHECK(not keys[f.key], "unique key " .. f.key)
         keys[f.key] = true
         CHECK(kinds[f.kind], f.key .. " kind")
+        CHECK((f.kind == "gathering") == (f.prof ~= nil), f.key .. ": gathering farms say which profession")
+        if f.prof then CHECK(profs[f.prof], f.key .. " profession " .. tostring(f.prof)) end
+        for _, k in ipairs(f.also or {}) do CHECK(kinds[k] and k ~= f.kind, f.key .. " also " .. tostring(k)) end
         CHECK(f.name and f.zone and f.level, f.key .. " has name, zone, level")
         local list = f.gph or f.weekly
         CHECK(list and #list > 0, f.key .. " has figures")
@@ -121,6 +125,60 @@ TEST("the gold-per-hour overlay follows the session", function()
     GM.db.settings.farmHud = true
     GM.Farm.Stop()
     CHECK(not hud:IsShown(), "hidden after the session")
+end)
+
+TEST("farm guide tabs: every farm has a tab, no tab is empty, the filters hold", function()
+    local counts = GM.Farm.Counts()
+    EQ(counts.all, #GM.FARMS, "All has every farm")
+    for _, c in ipairs(GM.Farm.CATEGORIES) do
+        CHECK((counts[c.key] or 0) > 0, "tab " .. c.key .. " has farms")
+        EQ(#GM.Farm.Guide(c.key), counts[c.key], "guide matches the count for " .. c.key)
+    end
+    for _, f in ipairs(GM.FARMS) do
+        local tabs = 0
+        for _, c in ipairs(GM.Farm.CATEGORIES) do
+            if c.key ~= "all" and GM.Farm.InCategory(f, c.key) then tabs = tabs + 1 end
+        end
+        CHECK(tabs >= 1, f.key .. " is in a tab besides All")
+    end
+    local function keys(cat)
+        local out = {}
+        for _, e in ipairs(GM.Farm.Guide(cat)) do out[e.farm.key] = true end
+        return out
+    end
+    local skin, mobs, gather, lvl = keys("skinning"), keys("mobs"), keys("gathering"), keys("levelling")
+    for _, k in ipairs({ "hyjalstags", "blackdragonkin", "devilsaur", "frostsabers", "tanaristurtles" }) do
+        CHECK(skin[k], "skinning has " .. k)
+    end
+    CHECK(mobs.tanaristurtles, "the turtles are mob kills too")
+    CHECK(not mobs.devilsaur and not gather.devilsaur, "devilsaurs only under skinning")
+    for _, k in ipairs({ "dreamfoil", "eplthorium", "hyjalfishing", "highloops" }) do CHECK(gather[k], "gathering has " .. k) end
+    CHECK(not skin.dreamfoil, "no herbs under skinning")
+    CHECK(not lvl.cooldownalts, "cooldowns aren't a levelling farm")
+    CHECK(lvl.owlbeasts, "owlbeasts are a levelling farm")
+    EQ(GM.Farm.KindLabel(farm("dreamfoil")), "Herbalism", "gathering shows its profession")
+    EQ(GM.Farm.KindLabel(farm("devilsaur")), "Skinning", "skinning label")
+end)
+
+TEST("farming tab: the tabs filter the guide and are remembered", function()
+    GM.UI.Show("farming")
+    local f = GM.UI.tabs.farming.frame
+    M.click(f.tabs.buttons.skinning)
+    M.advance(0.3)
+    EQ(GM.db.settings.farmTab, "skinning", "remembered")
+    CHECK(#f.guide.data > 0, "skinning farms listed")
+    for _, e in ipairs(f.guide.data) do CHECK(GM.Farm.InCategory(e.farm, "skinning"), "only skinning: " .. e.farm.key) end
+    CHECK(f.tabs.buttons.skinning.label:GetText():find("Skinning"), "tab label")
+    M.click(f.tabs.buttons.dungeon)
+    M.advance(0.3)
+    for _, e in ipairs(f.guide.data) do EQ(e.farm.kind, "dungeon", "only dungeons") end
+    GM.UI.Toggle()
+    GM.UI.Show("farming")
+    EQ(f.tabs.selected, "dungeon", "still on dungeons when opened again")
+    M.click(f.tabs.buttons.all)
+    M.advance(0.3)
+    EQ(#f.guide.data, #GM.FARMS, "all farms")
+    GM.UI.Toggle()
 end)
 
 TEST("farming tab: select a farm, start, tooltip", function()

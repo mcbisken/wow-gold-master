@@ -13,6 +13,10 @@
 -- (Dec 2026) and is checked again in game. Items without a known Forever ID are { nil, "Name" } and are
 -- looked up by name among the items your scans have seen (see Modules/Names.lua).
 --
+-- kind: the farm's tab in the Farming tab: mobs, skinning, gathering (prof: Herbalism, Mining or Fishing),
+-- dungeon or weekly; also = { kind, ... } lists it under more tabs (turtles are killed and skinned).
+-- Levelling (under level 50) is worked out from the level.
+--
 -- model = { rate, per, drops = { { item, chance, count } } }: only where a guide gives a drop chance and
 -- a kill/node rate. It covers the named drops only: coin, greys and random greens come on top.
 local _, ns = ...
@@ -77,7 +81,7 @@ ns.FARMS = {
     },
     {
         key = "fungalvale", name = "Fungal Vale and Noxious Glade", zone = "Eastern Plaguelands", where = "Fungal Vale, Noxious Glade",
-        level = "57-60", kind = "gathering", needs = "Mining (adds the most)",
+        level = "57-60", kind = "gathering", prof = "Mining", needs = "Mining (adds the most)",
         note = "Ore, herbs and Runecloth mobs; the Greater Shadow Protection recipe drops here. Black Lotus spawns.",
         items = { I.arcane, I.thorium, I.lotus, I.runecloth },
         gph = {
@@ -98,7 +102,7 @@ ns.FARMS = {
     },
     {
         key = "hyjalstags", name = "Hyjal stags (skinning)", zone = "Mount Hyjal", where = "Cradle of Tranquility",
-        level = "57-58", kind = "gathering", needs = "Skinning",
+        level = "57-58", kind = "skinning", needs = "Skinning",
         note = "Fel Hide about 2.4% per skin; the rest is Rugged Leather and Fel Leather.",
         items = { I.felhide, I.rugged },
         gph = {
@@ -110,7 +114,7 @@ ns.FARMS = {
     },
     {
         key = "blackdragonkin", name = "Black dragonkin (skinning)", zone = "Burning Steppes", where = "eastern loop",
-        level = "50-54 elites", kind = "gathering", needs = "Skinning 270+",
+        level = "50-54 elites", kind = "skinning", needs = "Skinning 270+",
         note = "Black Dragonscale about 15% per skin, plus Rugged Leather. A price tracker expected Black Dragonscale to fall from 14 Dec (warcraftmaps).",
         items = { I.blackscale, I.rugged },
         gph = {
@@ -121,7 +125,7 @@ ns.FARMS = {
     },
     {
         key = "devilsaur", name = "Devilsaurs (skinning)", zone = "Un'Goro Crater", where = "whole crater",
-        level = "54-56 elites", kind = "gathering", needs = "Skinning 270-280",
+        level = "54-56 elites", kind = "skinning", needs = "Skinning 270-280",
         note = "1-3 Devilsaur Leather per skin. Much worse when other players camp them (10-16 g/h, wowbis).",
         items = { I.devilsaur, I.thick, I.rugged },
         gph = {
@@ -132,7 +136,7 @@ ns.FARMS = {
     },
     {
         key = "frostsabers", name = "Frostsabers (skinning)", zone = "Winterspring", where = nil,
-        level = "60", kind = "gathering", needs = "Skinning",
+        level = "60", kind = "skinning", needs = "Skinning",
         note = "Rugged Leather and Frostsaber Leather.",
         items = { I.rugged, I.frostsaber },
         gph = {
@@ -199,7 +203,7 @@ ns.FARMS = {
     ---------------------------------------------------------------------------------------- gathering routes
     {
         key = "dreamfoil", name = "Dreamfoil route", zone = "Burning Steppes", where = "Burning Steppes or Azshara",
-        level = "50+", kind = "gathering", needs = "Herbalism 270",
+        level = "50+", kind = "gathering", prof = "Herbalism", needs = "Herbalism 270",
         note = "A price tracker expected Dreamfoil to fall about 25% in the four weeks from 14 Dec (warcraftmaps, one EU realm).",
         items = { I.dreamfoil, I.lotus },
         gph = {
@@ -210,7 +214,7 @@ ns.FARMS = {
     },
     {
         key = "blindweed", name = "Blindweed route", zone = "Swamp of Sorrows", where = "whole zone",
-        level = "35+", kind = "gathering", needs = "Herbalism 235",
+        level = "35+", kind = "gathering", prof = "Herbalism", needs = "Herbalism 235",
         items = { I.blindweed },
         gph = {
             { 74, 74, "wb", "model", "90 herbs an hour" },
@@ -220,20 +224,20 @@ ns.FARMS = {
     },
     {
         key = "blacklotus", name = "Black Lotus routes", zone = "Burning Steppes", where = "Burning Steppes, Winterspring, Eastern Plaguelands, Silithus",
-        level = "55+", kind = "gathering", needs = "Herbalism 300",
+        level = "55+", kind = "gathering", prof = "Herbalism", needs = "Herbalism 300",
         note = "Two guides report a vendor (Mister Graphed, in Riverglades) selling Black Lotus at a fixed price, 50g by one account: that caps what it sells for.",
         items = { I.lotus },
         gph = { { 73, 101, "wb", "model", "depending on zone" } },
     },
     {
         key = "felwoodherbs", name = "Felwood herb loop", zone = "Felwood", where = "whole zone",
-        level = "50-60", kind = "gathering", needs = "Herbalism 270+",
+        level = "50-60", kind = "gathering", prof = "Herbalism", needs = "Herbalism 270+",
         items = { I.gromsblood, I.plaguebloom, I.dreamfoil, I.sansam, I.lotus },
         gph = { { 59, 59, "vk", "claim", "Felwood Gromsblood (link summary)" } },
     },
     {
         key = "eplthorium", name = "Rich Thorium route", zone = "Eastern Plaguelands", where = "Eastern Plaguelands and other level 55+ zones",
-        level = "55+", kind = "gathering", needs = "Mining 275",
+        level = "55+", kind = "gathering", prof = "Mining", needs = "Mining 275",
         note = "About two Arcane Crystals an hour when uncontested (wowbis).",
         items = { I.thorium, I.arcane },
         gph = {
@@ -243,20 +247,20 @@ ns.FARMS = {
     },
     {
         key = "felwoodthorium", name = "Felwood Thorium", zone = "Felwood", where = "whole zone",
-        level = "50+", kind = "gathering", needs = "Mining 245+",
+        level = "50+", kind = "gathering", prof = "Mining", needs = "Mining 245+",
         items = { I.thorium, I.arcane },
         gph = { { 43, 43, "vk", "claim", "link summary" } },
     },
     {
         key = "highloops", name = "Azshara, Felwood and Winterspring loops", zone = "Azshara", where = "three-zone gathering loop",
-        level = "50+", kind = "gathering", needs = "Herbalism 285+ / Mining 275+",
+        level = "50+", kind = "gathering", prof = "Herb/Mining", needs = "Herbalism 285+ / Mining 275+",
         note = "lfcarry assumes the Bountiful Harvest Legacy perk.",
         items = { I.plaguebloom, I.silversage, I.thorium },
         gph = { { 35, 60, "lf", "claim", nil } },
     },
     {
         key = "hyjalfishing", name = "Hyjal elemental water pools", zone = "Mount Hyjal", where = "elemental water pools",
-        level = "60", kind = "gathering", needs = "Fishing, Luremaster",
+        level = "60", kind = "gathering", prof = "Fishing", needs = "Fishing, Luremaster",
         items = {},
         gph = { { 50, 50, "vk", "reported", "Kaghoegaming, 29 Nov" } },
     },
@@ -374,7 +378,7 @@ ns.FARMS = {
     ---------------------------------------------------------------------------------------- levelling
     {
         key = "tanaristurtles", name = "Surf Glider turtles", zone = "Tanaris", where = "south shore; east coast later",
-        level = "40-50", kind = "mobs", needs = "Skinning + Mining",
+        level = "40-50", kind = "mobs", also = { "skinning" }, needs = "Skinning + Mining",
         note = "About a third of the gold comes from grey items.",
         items = { I.turtlescale, I.thick, I.rugged, I.turtlemeat, I.bigclam, I.shell },
         gph = {

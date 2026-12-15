@@ -1,7 +1,7 @@
 -- GoldMaster: core. Events, message bus, timers, saved variables, money and item helpers.
 local ADDON, ns = ...
 ns.name = ADDON
-ns.version = "1.2.0"
+ns.version = "1.3.0"
 
 local floor, format, tonumber, type, pairs, ipairs = math.floor, string.format, tonumber, type, pairs, ipairs
 
@@ -242,6 +242,7 @@ ns.DEFAULTS = {
         logMail = true,
         -- farming
         farmHud = true,            -- gold-per-hour overlay during farm sessions
+        farmTab = "all",           -- the farm guide's open tab
         -- price outlook
         outlookMinPrice = 500,     -- ignore items cheaper than this (copper)
         -- minimap

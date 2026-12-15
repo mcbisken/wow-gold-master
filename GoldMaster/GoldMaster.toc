@@ -2,7 +2,7 @@
 ## Title: GoldMaster
 ## Notes: Gold-making suite for WoW: Forever. Full auction house scans with price history, deal finder (vendor flips, resale flips, disenchant), sniper, one-click posting with undercut, cancel scan, crafting profits, mail sales ledger, vendor helpers, farm tracker with gold/hour, a farm guide with sourced gold/hour figures, a price outlook of items that might rise, a price lookup with 30-day charts and the value of your bags and bank. /gold
 ## Author: mcbisken
-## Version: 1.2.0
+## Version: 1.3.0
 ## SavedVariables: GoldMasterDB
 ## SavedVariablesPerCharacter: GoldMasterCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01

@@ -1,12 +1,17 @@
--- Farming: a session tracker with real gold per hour, and the farm guide: what each guide says a farm
--- makes (quoted with source and date), what its drops are worth at your prices, and what you measured.
+-- Farming: a session tracker with real gold per hour, and the farm guide in tabs (mob kills, skinning,
+-- gathering, dungeons, levelling, weekly): what each guide says a farm makes (quoted with source and
+-- date), what its drops are worth at your prices, and what you measured.
 local _, ns = ...
 local W, UI = ns.W, ns.UI
 
-local KIND = { mobs = "Mobs", gathering = "Gathering", dungeon = "Dungeon", weekly = "Weekly" }
 local BASIS = { timed = "timed", reported = "player-reported", model = "modelled", claim = "no method given" }
-local filter = "all"
 local selectedKey
+
+local function category()
+    local key = ns.db.settings.farmTab
+    for _, c in ipairs(ns.Farm.CATEGORIES) do if c.key == key then return key end end
+    return "all"
+end
 
 local function gold(copper)
     if not copper then return "-" end
@@ -97,19 +102,28 @@ UI.AddTab({
 
         local g = W.Label(f, "Farm guide", "big", W.C.gold)
         g:SetPoint("TOPLEFT", f.items, "BOTTOMLEFT", 0, -10)
-        f.filter = W.Cycle(f, 150, { { "all", "Show: all farms" }, { "mobs", "Show: mobs" },
-            { "gathering", "Show: gathering" }, { "dungeon", "Show: dungeons" }, { "levelling", "Show: under level 50" },
-            { "weekly", "Show: weekly" } },
-            function() return filter end, function(v) filter = v; UI.Refresh("farming") end)
-        f.filter:SetPoint("TOPRIGHT", f.items, "BOTTOMRIGHT", 0, -8)
         UI.Note(f, "\"Guides\" quotes public guides (grey: only bare claims; the tooltip has every figure with its source "
             .. "and date). \"Your prices\" values the named drops at your realm's prices. \"You\" is what your own "
-            .. "sessions made. Trust your own number over the guides.", g, 0, -4, 560)
-        f.guide = W.Table(f, 726, 236, {
+            .. "sessions made. Trust your own number over the guides.", g, 0, -4, 726)
+        -- one tab per kind of farm
+        local cats = ns.Farm.CATEGORIES
+        local tabs, gap = {}, 3
+        local tw = math.floor((726 - gap * (#cats - 1)) / #cats)
+        for _, c in ipairs(cats) do
+            tabs[#tabs + 1] = { key = c.key, label = c.label, width = tw, tip = c.tip }
+        end
+        f.tabs = W.TabStrip(f, tabs, function(key)
+            ns.db.settings.farmTab = key
+            UI.Refresh("farming")
+        end, 22)
+        f.tabs:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -40)
+        f.tabs:Select(category(), true)
+        f.guide = W.Table(f, 726, 260, {
             { title = "Farm", width = 196, text = function(e) return e.farm.name end, sort = function(e) return e.farm.name end },
             { title = "Zone", width = 118, text = function(e) return e.farm.zone end, sort = function(e) return e.farm.zone end },
             { title = "Level", width = 62, text = function(e) return e.farm.level end },
-            { title = "Type", width = 64, text = function(e) return KIND[e.farm.kind] or e.farm.kind end },
+            { title = "Type", width = 64, text = function(e) return ns.Farm.KindLabel(e.farm) end,
+              sort = function(e) return ns.Farm.KindLabel(e.farm) end },
             { title = "Guides", width = 86, align = "RIGHT", text = function(e) return rangeText(e.range) end,
               sort = function(e) return e.range and e.range.mid end },
             { title = "Your prices", width = 86, align = "RIGHT", text = function(e)
@@ -120,7 +134,7 @@ UI.AddTab({
                 return (e.measured.byZone and "|cffb0ffb0~" or "|cff4dff4d") .. gold(e.measured.gph) .. "|r"
             end, sort = function(e) return e.measured and e.measured.gph end },
         })
-        f.guide:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -46)
+        f.guide:SetPoint("TOPLEFT", f.tabs, "BOTTOMLEFT", 0, -4)
         f.guide.onEnter = function(e, tip) UI.FarmTooltip(tip, e) end
         f.guide.onClick = function(e)
             selectedKey = (selectedKey ~= e.farm.key) and e.farm.key or nil
@@ -144,7 +158,13 @@ UI.AddTab({
                 or "Start a session when you begin farming; loot, gold and gold per hour are counted.")
             f.items:SetData({}, "No session running.")
         end
-        local rows = ns.Farm.Guide(filter)
+        local cat = category()
+        f.tabs:Select(cat, true)
+        local counts = ns.Farm.Counts()
+        for _, c in ipairs(ns.Farm.CATEGORIES) do
+            f.tabs:SetLabel(c.key, c.label .. " |cff9d9d9d" .. (counts[c.key] or 0) .. "|r")
+        end
+        local rows = ns.Farm.Guide(cat)
         f.guide.selected = nil
         for _, e in ipairs(rows) do
             if e.farm.key == selectedKey then f.guide.selected = e end

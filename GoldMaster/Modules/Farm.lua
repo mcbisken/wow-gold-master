@@ -208,14 +208,54 @@ function Farm.Estimate(f)
     return math.floor(total), lines, unpriced
 end
 
+-- The farm guide's tabs, in order. A farm is in its kind's tab, the tabs in its `also` list, and
+-- Levelling when its level starts under 50.
+Farm.CATEGORIES = {
+    { key = "all", label = "All", tip = "Every farm, the best first." },
+    { key = "mobs", label = "Mob kills", tip = "Kill mobs for their drops: cloth, essences, buff parts." },
+    { key = "skinning", label = "Skinning", tip = "Skin beasts and dragonkin. Needs Skinning." },
+    { key = "gathering", label = "Gathering", tip = "Herbalism, Mining and Fishing routes." },
+    { key = "dungeon", label = "Dungeons", tip = "Solo or small-group dungeon runs. Entries are capped at 5 an hour." },
+    { key = "levelling", label = "Levelling", tip = "Farms under level 50, to make gold while you level." },
+    { key = "weekly", label = "Weekly", tip = "Cooldowns and weekly rewards, in gold per week." },
+}
+
+local KIND_LABEL = { mobs = "Mobs", skinning = "Skinning", gathering = "Gathering", dungeon = "Dungeon", weekly = "Weekly" }
+
+-- What kind of farm it is, for lists: the gathering profession, or the kind.
+function Farm.KindLabel(f)
+    return f.prof or KIND_LABEL[f.kind] or f.kind
+end
+
+function Farm.InCategory(f, cat)
+    if not cat or cat == "all" then return true end
+    if f.kind == cat then return true end
+    for _, k in ipairs(f.also or {}) do if k == cat then return true end end
+    if cat == "levelling" and f.kind ~= "weekly" then   -- cooldowns aren't farmed while levelling
+        local lvl = tonumber(tostring(f.level):match("%d+"))
+        return lvl ~= nil and lvl < 50
+    end
+    return false
+end
+
+-- How many farms each tab has: key -> count.
+function Farm.Counts()
+    local out = {}
+    for _, c in ipairs(Farm.CATEGORIES) do
+        local n = 0
+        for _, f in ipairs(ns.FARMS) do if Farm.InCategory(f, c.key) then n = n + 1 end end
+        out[c.key] = n
+    end
+    return out
+end
+
 -- The farm guide, each farm valued at today's prices: { farm, items = { {ref, id, worth, qty} }, best,
--- avg, range (guide), estimate (at your prices), measured }. Farms you measured rank first, then by the
--- best number known for them; weekly farms go last.
-function Farm.Guide(kind)
+-- avg, range (guide), estimate (at your prices), measured }. cat: a Farm.CATEGORIES key (nil: all).
+-- Farms you measured rank first, then by the best number known for them; weekly farms go last.
+function Farm.Guide(cat)
     local out = {}
     for _, f in ipairs(ns.FARMS) do
-        local lvl = tonumber(tostring(f.level):match("%d+"))
-        if not kind or kind == "all" or f.kind == kind or (kind == "levelling" and lvl and lvl < 50) then
+        if Farm.InCategory(f, cat) then
             local sum, priced, items, best = 0, 0, {}, 0
             for _, ref in ipairs(f.items or {}) do
                 local id = ns.Names.Resolve(ref)
