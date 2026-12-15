@@ -51,8 +51,8 @@ local function add(tooltip, data)
     if not ns.loaded or not ns.db.settings.tooltip then return end
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
     local itemID = data and data.id
-    if not itemID or type(itemID) ~= "number" then return end
     if issecretvalue and issecretvalue(itemID) then return end
+    if type(itemID) ~= "number" then return end
     local count
     local owner = tooltip.GetOwner and tooltip:GetOwner()
     if type(owner) == "table" and type(owner.count) == "number" then count = owner.count end

@@ -31,8 +31,9 @@ local function readOwned()
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions() or {}) do
         if a.status == 0 and a.buyoutAmount and a.buyoutAmount > 0 and a.itemKey then
             local qty = a.quantity or 1
+            -- treated as the price per unit, like the default UI's Auctions tab (unverified in Forever)
             owned[#owned + 1] = { auctionID = a.auctionID, id = a.itemKey.itemID, qty = qty,
-                                  unit = math.floor(a.buyoutAmount / qty), link = a.itemLink, key = a.itemKey }
+                                  unit = a.buyoutAmount, link = a.itemLink, key = a.itemKey }
         end
     end
     return owned

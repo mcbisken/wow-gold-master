@@ -472,12 +472,14 @@ function AH.GetCommoditySearchResultInfo(id, i)
              numOwnerItems = r.own and r.qty or 0, containsOwnerItem = r.own or false, containsAccountItem = false }
 end
 function AH.GetNumItemSearchResults(key) return #(M.ah.listings[key.itemID] or {}) end
+-- An item row groups identical auctions: quantity is all of them, buyoutAmount one auction (one stack).
+local function perAuction(id, qty) return math.min(qty, (M.items[id] or {}).maxStack or 1) end
 function AH.GetItemSearchResultInfo(key, i)
     local r = (M.ah.listings[key.itemID] or {})[i]
     if not r then return nil end
     return { itemKey = key, owners = {}, totalNumberOfOwners = 1, timeLeft = 2, auctionID = r.id, quantity = r.qty,
-             itemLink = "|Hitem:" .. key.itemID .. "|h", containsOwnerItem = r.own or false, containsAccountItem = false,
-             containsSocketedItem = false, buyoutAmount = r.unit * r.qty }
+             itemLink = r.link or ("|Hitem:" .. key.itemID .. "|h"), containsOwnerItem = r.own or false,
+             containsAccountItem = false, containsSocketedItem = false, buyoutAmount = r.unit * perAuction(key.itemID, r.qty) }
 end
 
 local quote
@@ -526,12 +528,15 @@ function AH.PlaceBid(auctionID, amount)
     for id, rows in pairs(M.ah.listings) do
         for i, r in ipairs(rows) do
             if r.id == auctionID then
-                assert(amount == r.unit * r.qty, "PlaceBid amount is not the buyout")
-                table.remove(rows, i)
+                local n = perAuction(id, r.qty)
+                assert(amount == r.unit * n, "PlaceBid amount is not one auction's buyout")
+                r.qty = r.qty - n
+                if r.qty <= 0 then table.remove(rows, i) end
                 later(function()
                     M.setMoney(M.money - amount)
-                    M.give(id, r.qty)
-                    M.fire("ITEM_PURCHASED", id)
+                    M.give(id, n)
+                    M.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", auctionID)
+                    if not M.ah.noItemPurchased then M.fire("ITEM_PURCHASED", id) end
                 end)
                 return
             end
@@ -595,7 +600,7 @@ function AH.GetOwnedAuctions()
     for _, o in ipairs(M.ah.owned) do
         if o.row.qty > 0 then
             out[#out + 1] = { auctionID = o.row.id, itemKey = AH.MakeItemKey(o.id), status = 0, quantity = o.row.qty,
-                              buyoutAmount = o.row.unit * o.row.qty, itemLink = "|Hitem:" .. o.id .. "|h" }
+                              buyoutAmount = o.row.unit, itemLink = "|Hitem:" .. o.id .. "|h" }
         end
     end
     return out
@@ -697,6 +702,16 @@ function M.closeMail() M.fire("MAIL_CLOSED") end
 ---------------------------------------------------------------------------------------------------
 -- Professions
 ---------------------------------------------------------------------------------------------------
+M.professions = { { "Enchanting", 333 }, { "Tailoring", 197 } }
+function GetProfessions()
+    return M.professions[1] and 1 or nil, M.professions[2] and 2 or nil, nil, nil, nil
+end
+function GetProfessionInfo(i)
+    local p = M.professions[i]
+    if not p then return nil end
+    return p[1], 1, 300, 300, 0, 0, p[2]
+end
+
 M.recipes = {}   -- recipeID -> { name, out, min, max, mats = { {id, qty} }, learned }
 M.profession = "Alchemy"
 C_TradeSkillUI = {}

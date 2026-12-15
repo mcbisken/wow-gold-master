@@ -72,15 +72,19 @@ local function readCommodity(itemID)
     return rows
 end
 
+-- An item row's buyoutAmount is the price of one auction. Its quantity can be bigger than a stack: then
+-- the row groups identical auctions, and PlaceBid buys one of them (one stack, or one piece of gear).
 local function readItem(key)
     local rows = {}
+    local _, _, _, _, _, _, _, maxStack = ns.Items.Info(key.itemID)
     for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) or 0 do
         local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
         if r and r.buyoutAmount and r.buyoutAmount > 0 then
             local qty = r.quantity or 1
+            local perAuction = math.max(1, math.min(qty, maxStack or 1))
             rows[#rows + 1] = {
-                unit = math.floor(r.buyoutAmount / qty), buyout = r.buyoutAmount, qty = qty,
-                id = r.auctionID, own = r.containsOwnerItem, link = r.itemLink,
+                unit = math.floor(r.buyoutAmount / perAuction), buyout = r.buyoutAmount, qty = qty,
+                perAuction = perAuction, id = r.auctionID, own = r.containsOwnerItem, link = r.itemLink,
             }
         end
     end

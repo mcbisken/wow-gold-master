@@ -24,6 +24,9 @@ local MAX_PAGE_RETRIES = 4
 local MIN_RESULTS = 20
 
 local seen, results, gotFirst, lastPage, retries, startedAt, ticker
+-- True while our query waits in the client's throttle queue: browse results arriving until it goes out
+-- are an older search's (the client re-sends them when it refreshes their prices).
+local awaitingSend = false
 
 local function setState(state, message)
     Scanner.state = state
@@ -89,6 +92,15 @@ local function finish()
         ns.print(Scanner.message)
         return
     end
+    -- far fewer results than last time: an incomplete answer, so don't mark the rest as sold out
+    local last = ns.realm.lastScanResults
+    if last and last >= 200 and results < last * 0.4 then
+        local n = commit(true)
+        setState("failed", string.format("Only %d results (last scan had %d): kept %d prices as a partial scan. Try again.",
+            results, last, n))
+        ns.print(Scanner.message)
+        return
+    end
     local n = commit(false)
     Scanner.lastDuration = GetTime() - startedAt
     setState("done", string.format("Scanned %d items in %d s", n, Scanner.lastDuration))
@@ -123,6 +135,7 @@ local function watchdog()
     if gotFirst then
         C_AuctionHouse.RequestMoreBrowseResults()
     else
+        awaitingSend = false   -- no "sent" event came: trust the next answer
         ns.AH.SendBrowse(QUERY)
     end
 end
@@ -138,6 +151,7 @@ function Scanner.Start()
     end
     seen, results, gotFirst, retries = {}, 0, false, 0
     startedAt, lastPage = GetTime(), GetTime()
+    awaitingSend = not C_AuctionHouse.IsThrottledMessageSystemReady()
     setState("paging", "Waiting for the auction house...")
     if not ns.AH.SendBrowse(QUERY) then
         setState("failed", "The scan could not be started.")
@@ -164,8 +178,12 @@ end
 
 function Scanner.Results() return results or 0 end
 
+ns.on("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
+    awaitingSend = false
+end)
+
 ns.on("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
-    if Scanner.state ~= "paging" then return end
+    if Scanner.state ~= "paging" or awaitingSend then return end
     gotFirst = true
     seen, results = {}, 0
     add(C_AuctionHouse.GetBrowseResults())

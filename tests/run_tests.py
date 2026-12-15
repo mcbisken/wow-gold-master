@@ -121,6 +121,40 @@ def main():
     if leaks:
         problems.append("Unintended global writes: " + ", ".join(map(str, leaks)))
 
+    # Static check of every source file, for code paths the tests don't reach: C_x.y calls, events
+    # registered with ns.on, and bare global function calls.
+    import re
+    lua_builtins = {"and", "or", "not", "if", "then", "for", "while", "return", "function", "local", "end", "in",
+                    "do", "else", "elseif", "until", "repeat"}
+    for dirpath, _, files in os.walk(ADDON):
+        for fn in files:
+            if not fn.endswith(".lua"):
+                continue
+            path = os.path.join(dirpath, fn)
+            rel = os.path.relpath(path, ROOT)
+            src = open(path, encoding="utf-8").read()
+            code = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', src)   # string literals out first
+            code = re.sub(r"--[^\n]*", "", code)                  # then comments
+            for m in re.finditer(r"\b(C_[A-Za-z]+)\.([A-Za-z_]+)", code):
+                name = m.group(1) + "." + m.group(2)
+                if name not in forever_ns and not name.startswith("C_Timer."):
+                    problems.append("%s: %s is not on the Forever client" % (rel, name))
+            for m in re.finditer(r'ns\.on\("([A-Z_]+)"', src):
+                if m.group(1) not in forever_events and m.group(1) not in ("PLAYER_LOGIN", "ADDON_LOADED"):
+                    problems.append("%s: event %s is not on the Forever client" % (rel, m.group(1)))
+            # bare calls like Foo( that aren't locals, methods or fields
+            local_names = set(re.findall(r"local\s+function\s+([A-Za-z_][A-Za-z0-9_]*)", code))
+            for line in code.split("\n"):
+                for decl in re.findall(r"local\s+([A-Za-z_][A-Za-z0-9_,\s]*)", line):
+                    for n in decl.split(","):
+                        local_names.add(n.strip().split("=")[0].strip())
+            for m in re.finditer(r"(?<![\w.:])([A-Z][A-Za-z0-9_]*)\s*\(", code):
+                name = m.group(1)
+                if (name not in forever_globals and name not in KNOWN_TABLES and name not in OWN_GLOBALS
+                        and name not in local_names and name not in lua_builtins):
+                    problems.append("%s: global function %s() is not on the Forever client" % (rel, name))
+    problems[:] = list(dict.fromkeys(problems))
+
     print("Checked %d globals, %d C_ functions, %d events against the Forever client."
           % (len(reads), len(list(g.MOCK.nsAccess.keys())), len(list(g.MOCK.registered.keys()))))
     if problems:

@@ -57,6 +57,8 @@ Nothing here has run in the live client yet. Everything is tested against a simu
 - **Click order:** the protected call is the first thing in every click. A live-tested Forever addon found Forever blocks a purchase that comes after other addon work in the same click. The tests enforce this, but the real rule is the client's.
 - **Commodity confirm:** `ConfirmCommoditiesPurchase` is always done on a press, even though the docs don't mark it restricted.
 - **Copper prices:** `C_AuctionHouse.SupportsCopperValues()` decides whether prices round to whole silver. Which way Forever answers is unknown.
+- **Price fields:** a gear search row's `buyoutAmount` is taken as the price of one auction, with rows grouping identical auctions (as the default UI and a live-tested Forever sniper treat it). Owned auctions' `buyoutAmount` is taken as the price per unit.
+- **Disenchant deals:** shown only on characters with Enchanting (skill line 333 from `GetProfessions`).
 - **Selling junk:** `C_MerchantFrame.SellAllJunkItems` from an addon, and `C_Container.UseContainerItem` to sell vendor-deal purchases at a merchant.
 - **Mail invoices:** `GetInboxInvoiceInfo` on unopened mail. TSM-style addons use it this way.
 - **Disenchant table:** the classic table, with one Forever correction (epics give one Nexus Crystal). Other bands may differ a little.
@@ -73,7 +75,7 @@ python tests/run_tests.py
 The tests run the addon in Lua 5.1 against `tests/wowmock.lua`, a simulated Forever client with an auction house, bags,
 mail, merchant and profession window. The mock is strict in four ways:
 - A restricted AH call raises unless it's made inside a simulated click, as the first game call, and once per click.
-- Every global, `C_` function and event the addon touches is checked against the Forever client's lists in `tests/data`. The API lists come from [forever-addon-kit](https://github.com/Thunderz96/forever-addon-kit) (MIT) and the event names from the Forever branch of the UI source.
+- Every global, `C_` function and event the addon touches is checked against the Forever client's lists in `tests/data`, both at runtime and by a static scan of every source file (so untested code paths are checked too). The API lists come from [forever-addon-kit](https://github.com/Thunderz96/forever-addon-kit) (MIT) and the event names from the Forever branch of the UI source.
 - Errors are reported, whether they surface directly or are caught inside the addon.
 - Unintended global writes are reported.
 

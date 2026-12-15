@@ -67,7 +67,7 @@ local function buildOffer(res)
     else
         for _, r in ipairs(res.rows) do
             if not r.own and r.unit <= t.maxUnit and r.buyout <= budget then
-                offer.auctionID, offer.total, offer.qty, offer.unit = r.id, r.buyout, r.qty, r.unit
+                offer.auctionID, offer.total, offer.qty, offer.unit = r.id, r.buyout, r.perAuction or 1, r.unit
                 offer.link = r.link
                 break
             end
@@ -191,7 +191,7 @@ local function record(qty, spent)
     while #list > 500 do table.remove(list, 1) end
     if t.want then t.want = t.want - qty end
     ns.emit("BOUGHT", t.itemID, qty, spent, t.source)
-    if t.onBought then ns.safe(t.onBought, t, qty, spent) end
+    if t.onBought then ns.safe(t.onBought, t, qty, spent, Buy.offer and Buy.offer.link) end
 end
 
 local function afterPurchase()
@@ -234,12 +234,20 @@ ns.on("COMMODITY_PURCHASE_FAILED", function()
     end
 end)
 
-ns.on("ITEM_PURCHASED", function(_, itemID)
+-- A gear purchase is confirmed by AUCTION_HOUSE_PURCHASE_COMPLETED (with the auction) and by
+-- ITEM_PURCHASED (with the item); whichever comes first records it.
+local function itemBought()
     if Buy.state ~= "purchasing" or not Buy.offer or Buy.offer.commodity then return end
-    if Buy.target and Buy.target.itemID == itemID then
-        record(Buy.offer.qty, Buy.offer.total)
-        afterPurchase()
-    end
+    record(Buy.offer.qty, Buy.offer.total)
+    afterPurchase()
+end
+
+ns.on("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID)
+    if Buy.offer and Buy.offer.auctionID == auctionID then itemBought() end
+end)
+
+ns.on("ITEM_PURCHASED", function(_, itemID)
+    if Buy.target and Buy.target.itemID == itemID then itemBought() end
 end)
 
 ns.on("AUCTION_HOUSE_SHOW_ERROR", function(_, err)

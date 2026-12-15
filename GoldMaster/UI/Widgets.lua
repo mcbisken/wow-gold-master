@@ -145,6 +145,7 @@ function W.MoneySetting(parent, label, key, tip)
     end)
     e:SetPoint("LEFT", 190, 0)
     e:SetScript("OnShow", function(self) self:SetText(ns.money(ns.db.settings[key], true)) end)
+    e:SetText(ns.money(ns.db.settings[key], true))
     holder.edit = e
     if tip then
         e:SetScript("OnEnter", function(self)
@@ -170,7 +171,9 @@ function W.NumberSetting(parent, label, key, scale, tip)
         self:SetText(tostring(math.floor(ns.db.settings[key] * scale * 100 + 0.5) / 100))
     end)
     e:SetPoint("LEFT", 190, 0)
-    e:SetScript("OnShow", function(self) self:SetText(tostring(math.floor(ns.db.settings[key] * scale * 100 + 0.5) / 100)) end)
+    local function fill(self) self:SetText(tostring(math.floor(ns.db.settings[key] * scale * 100 + 0.5) / 100)) end
+    e:SetScript("OnShow", fill)
+    fill(e)
     holder.edit = e
     if tip then holder.tip = tip end
     return holder

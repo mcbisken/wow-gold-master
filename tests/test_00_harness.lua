@@ -25,6 +25,7 @@ function RESET()
     M.advance(3)
     M.ah.listings, M.ah.owned, M.ah.posts = {}, {}, {}
     M.ah.empty, M.ah.ignoreBrowse, M.ah.ignoreSearch, M.ah.ignorePost = nil, nil, nil, nil
+    M.ah.noItemPurchased = nil
     M.ah.dropPages, M.ah.priceJump, M.ah.needConfirm, M.ah.filler, M.ah.silverOnly = nil, nil, nil, nil, nil
     M.ah.searches, M.ah.browses, M.ah.pageRequests = 0, 0, 0
     for bag = 0, 5 do M.bags[bag] = {} end
@@ -40,6 +41,7 @@ function RESET()
     wipe(GM.realm.snipe)
     wipe(GM.realm.shopping)
     GM.realm.lastScan = nil
+    GM.realm.lastScanResults = nil
 end
 
 function TEST(name, fn)

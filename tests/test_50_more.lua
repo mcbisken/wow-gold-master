@@ -78,7 +78,7 @@ TEST("merchant: repair, junk, flips, vendor prices, vendor-deal sales", function
     M.repairCost = 3000
     M.give(7073, 3, true)                       -- junk
     M.give(4500, 1, true)                       -- bought from Vendor Deals
-    GM.realm.toVendor = { [4500] = 1 }
+    GM.realm.toVendor = { ["4500:0"] = 1 }
     HISTORY(8831, 5000, 5)
     M.merchant = { { id = 8831, price = 1000, stack = 1, available = 4 }, { id = 3371, price = 100, stack = 5 } }
     local money = M.money
@@ -86,7 +86,7 @@ TEST("merchant: repair, junk, flips, vendor prices, vendor-deal sales", function
     M.advance(1)
     EQ(M.countInBags(7073), 0, "junk sold")
     EQ(M.countInBags(4500), 0, "vendor-deal backpack sold")
-    EQ(GM.realm.toVendor[4500], nil, "owed list cleared")
+    EQ(GM.realm.toVendor["4500:0"], nil, "owed list cleared")
     EQ(M.money - money, -3000 + 18 + 30000, "repaired, sold junk and the backpack")
     EQ(GM.db.vendorBuy[3371], 20, "vial price per unit")
     EQ(#GM.Vendor.flips, 1, "purple lotus is a vendor flip")

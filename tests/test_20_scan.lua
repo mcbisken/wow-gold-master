@@ -111,3 +111,42 @@ TEST("the default UI's favourites search stops the scan too", function()
     C_AuctionHouse.SearchForFavorites({})
     EQ(GM.Scanner.state, "failed", "stopped")
 end)
+
+TEST("a scan with far fewer results than the last one is kept as partial", function()
+    HISTORY(13463, 800, 3)
+    GM.realm.lastScanResults = 5000
+    market()
+    M.openAH()
+    GM.Scanner.Start()
+    M.advance(3)
+    EQ(GM.Scanner.state, "failed", "not a full scan")
+    CHECK(GM.Scanner.message:find("partial"), "says partial")
+    EQ(GM.Prices.Get(14047).min, 1000, "prices that arrived are kept")
+    EQ(GM.realm.lastScanResults, 5000, "the reference size is unchanged")
+end)
+
+TEST("browse results that arrive before our query goes out are ignored", function()
+    market()
+    M.openAH()
+    C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
+    GM.Scanner.Start()
+    M.advance(1)
+    EQ(GM.Scanner.Results(), 0, "nothing read while waiting in the throttle queue")
+    C_AuctionHouse.IsThrottledMessageSystemReady = function() return true end
+    M.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
+    C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {} })  -- stands in for the queued query arriving
+    GM.Scanner.Stop()
+end)
+
+TEST("disenchant deals only for enchanters", function()
+    HISTORY(16204, 1000, 5)
+    HISTORY(16203, 4000, 5)
+    HISTORY(14344, 10000, 5)
+    CHECK(GM.Prices.CanDisenchant(), "the test character is an enchanter")
+    local d = GM.Deals.Evaluate(15000, 100, 1)
+    CHECK(d and d.kind == "de", "cheap green sword is a disenchant deal")
+    GM.charInfo.enchanter = false
+    d = GM.Deals.Evaluate(15000, 100, 1)
+    CHECK(not d or d.kind ~= "de", "not for a non-enchanter")
+    GM.charInfo.enchanter = true
+end)

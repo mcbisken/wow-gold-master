@@ -34,7 +34,7 @@ function Deals.Evaluate(itemID, min, qty)
     if p and p.market and p.days >= s.flipMinDays and min <= p.market * (1 - s.flipDiscount) then
         consider("flip", math.floor(p.market * (1 - ns.Prices.AH_CUT)))
     end
-    if s.includeDisenchant then
+    if ns.Prices.CanDisenchant() then
         local de = ns.Prices.DisenchantValue(itemID)
         if de then consider("de", de) end
     end
@@ -138,14 +138,15 @@ function Deals.Target(d, tried)
                 if res.cheapest then Deals.Update(d.id, res.cheapest, res.qty) else Deals.Remove(d.id) end
             end
         end,
-        onBought = function(_, qty, spent)
+        onBought = function(_, qty, spent, link)
             ns.realm.flips = ns.realm.flips or {}
             table.insert(ns.realm.flips, { t = time(), id = d.id, qty = qty, spent = spent, kind = d.kind,
                 worth = d.worth * qty })
             while #ns.realm.flips > 500 do table.remove(ns.realm.flips, 1) end
             if d.kind == "vendor" then
                 ns.realm.toVendor = ns.realm.toVendor or {}
-                ns.realm.toVendor[d.id] = (ns.realm.toVendor[d.id] or 0) + qty
+                local key = ns.itemString(link, d.id)
+                ns.realm.toVendor[key] = (ns.realm.toVendor[key] or 0) + qty
             end
         end,
         next = function()

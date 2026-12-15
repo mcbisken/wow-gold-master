@@ -25,7 +25,7 @@ TEST("buying a gear deal: one click, PlaceBid first", function()
     M.advance(0.2)
     EQ(GM.Buy.state, "ready", "ready for the next one")
     EQ(GM.Buy.offer and GM.Buy.offer.total, 12000, "next auction")
-    EQ(GM.realm.toVendor[4500], 1, "bought unit marked for the vendor")
+    EQ(GM.realm.toVendor["4500:0"], 1, "bought unit marked for the vendor")
 end)
 
 TEST("buying a commodity: start, quote, confirm", function()
@@ -165,4 +165,29 @@ TEST("nothing restricted ever runs from a timer", function()
     M.advance(120)
     GM.Sniper.Stop()
     EQ(#M.restrictedCalls, 0, "no restricted calls without clicks")
+end)
+
+TEST("grouped gear rows: the buyout is one auction, one press buys one", function()
+    M.list(4500, 10000, 3)     -- three identical backpacks at 1g each, grouped in one row
+    M.ah.noItemPurchased = true -- only AUCTION_HOUSE_PURCHASE_COMPLETED confirms
+    M.openAH()
+    GM.Buy.Set({ itemID = 4500, maxUnit = 15000 })
+    M.advance(0.2)
+    EQ(GM.Buy.offer.total, 10000, "price of one")
+    EQ(GM.Buy.offer.qty, 1, "one per press")
+    local money = M.money
+    M.click(GM.AHPanel.frame.buy)
+    M.advance(0.2)
+    EQ(money - M.money, 10000, "paid for one")
+    EQ(GM.Buy.sessionSpent, 10000, "recorded from the purchase-completed event")
+    M.advance(0.2)
+    EQ(GM.Buy.state, "ready", "the next one is offered")
+    M.ah.noItemPurchased = nil
+end)
+
+TEST("random-suffix gear: only the bought version is sold to the vendor", function()
+    GM.realm.toVendor = { [GM.itemString("|Hitem:15000:0:0:0:0:0:1200:0|h", 15000)] = 1 }
+    EQ(GM.itemString("|Hitem:15000:0:0:0:0:0:1200:0|h"), "15000:1200", "suffix parsed")
+    EQ(GM.itemString("|Hitem:15000::::::-15:0|h"), "15000:-15", "negative suffix")
+    EQ(GM.itemString(nil, 15000), "15000:0", "fallback")
 end)

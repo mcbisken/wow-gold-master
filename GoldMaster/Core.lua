@@ -174,6 +174,22 @@ end
 
 function ns.round(x) return floor(x + 0.5) end
 
+-- "itemID:suffixID" from a link: tells random-suffix versions ("of the Eagle") apart.
+function ns.itemString(link, fallbackID)
+    if type(link) == "string" then
+        local id, rest = link:match("item:(%d+)([:%-%d]*)")
+        if id then
+            local parts = {}
+            for p in (rest .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = p end
+            -- item:id:enchant:gem1:gem2:gem3:gem4:suffix; rest starts with ":", so parts[1] is "",
+            -- parts[2] the enchant, parts[3..6] the gems and parts[7] the suffix
+            local suffix = tonumber(parts[7] or "") or 0
+            return id .. ":" .. suffix
+        end
+    end
+    return fallbackID and (fallbackID .. ":0") or nil
+end
+
 -- A shallow copy of the first `max` entries of a list (unpack() fails on very long lists).
 function ns.copy(list, max)
     local out = {}

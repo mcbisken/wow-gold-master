@@ -75,11 +75,12 @@ local function sellBought()
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local id = info and info.itemID
-            local left = id and owed[id]
-            if left and left > 0 and not info.isLocked and (info.stackCount or 1) <= left then
+            local key = id and ns.itemString(info.hyperlink, id)
+            local left = key and owed[key]
+            if left and left > 0 and not info.isLocked and not info.isBound and (info.stackCount or 1) <= left then
                 C_Container.UseContainerItem(bag, slot)
-                owed[id] = left - (info.stackCount or 1)
-                if owed[id] <= 0 then owed[id] = nil end
+                owed[key] = left - (info.stackCount or 1)
+                if owed[key] <= 0 then owed[key] = nil end
                 sold = sold + (info.stackCount or 1)
                 money = money + (ns.Items.VendorSell(id) or 0) * (info.stackCount or 1)
             end

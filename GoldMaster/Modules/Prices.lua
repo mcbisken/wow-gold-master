@@ -129,15 +129,35 @@ function Prices.DisenchantValue(itemID)
     return math.floor(total * (1 - AH_CUT) + 0.5), outcomes
 end
 
+-- Whether this character can disenchant: knows Enchanting (skill line 333), and the option is on.
+function Prices.CanDisenchant()
+    if not (ns.db and ns.db.settings.includeDisenchant) then return false end
+    if ns.charInfo and ns.charInfo.enchanter ~= nil then return ns.charInfo.enchanter end
+    return false
+end
+
+local function checkEnchanting()
+    local known = false
+    for _, index in ipairs({ GetProfessions() }) do
+        if index then
+            local name, _, _, _, _, _, skillLine = GetProfessionInfo(index)
+            if skillLine == 333 or name == "Enchanting" then known = true end
+        end
+    end
+    ns.charInfo.enchanter = known
+end
+ns.listen("LOGIN", function() ns.safe(checkEnchanting) end)
+ns.on("SKILL_LINES_CHANGED", function() if ns.charInfo then ns.safe(checkEnchanting) end end)
+
 -- What one is worth to the player: the best of selling on the auction house (after the cut), selling
--- to a vendor, or disenchanting. Returns value, source ("ah", "vendor", "de").
+-- to a vendor, or disenchanting (enchanters only). Returns value, source ("ah", "vendor", "de").
 function Prices.Worth(itemID)
     local best, source = 0, nil
     local market = Prices.Market(itemID)
     if market then best, source = math.floor(market * (1 - AH_CUT)), "ah" end
     local vendor = ns.Items.VendorSell(itemID)
     if vendor and vendor > best then best, source = vendor, "vendor" end
-    if ns.db and ns.db.settings.includeDisenchant then
+    if Prices.CanDisenchant() then
         local de = Prices.DisenchantValue(itemID)
         if de and de > best then best, source = de, "de" end
     end
