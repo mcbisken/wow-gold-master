@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: GoldMaster
-## Notes: Gold-making suite for WoW: Forever. Full auction house scans with price history, deal finder (vendor flips, resale flips, disenchant), sniper, one-click posting with undercut, cancel scan, crafting profits, mail sales ledger, vendor helpers, farm tracker with gold/hour and farm guide. /gold
+## Notes: Gold-making suite for WoW: Forever. Full auction house scans with price history, deal finder (vendor flips, resale flips, disenchant), sniper, one-click posting with undercut, cancel scan, crafting profits, mail sales ledger, vendor helpers, farm tracker with gold/hour, a farm guide with sourced gold/hour figures, and a price outlook of items that might rise. /gold
 ## Author: mcbisken
-## Version: 1.0.0
+## Version: 1.1.0
 ## SavedVariables: GoldMasterDB
 ## SavedVariablesPerCharacter: GoldMasterCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
@@ -14,7 +14,9 @@
 Core.lua
 Data\Disenchant.lua
 Data\Farms.lua
+Data\Outlook.lua
 Modules\Items.lua
+Modules\Names.lua
 Modules\Prices.lua
 Modules\Alerts.lua
 Modules\Ledger.lua
@@ -29,6 +31,7 @@ Modules\Crafting.lua
 Modules\Mail.lua
 Modules\Vendor.lua
 Modules\Farm.lua
+Modules\Outlook.lua
 Modules\Tooltip.lua
 Modules\Report.lua
 UI\Widgets.lua
@@ -38,9 +41,11 @@ UI\TabDeals.lua
 UI\TabSniper.lua
 UI\TabSelling.lua
 UI\TabCrafting.lua
+UI\TabOutlook.lua
 UI\TabFarming.lua
 UI\TabLedger.lua
 UI\TabSettings.lua
 UI\AHPanel.lua
+UI\FarmHUD.lua
 UI\Minimap.lua
 Slash.lua

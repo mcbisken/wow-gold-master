@@ -1,7 +1,7 @@
 -- GoldMaster: core. Events, message bus, timers, saved variables, money and item helpers.
 local ADDON, ns = ...
 ns.name = ADDON
-ns.version = "1.0.0"
+ns.version = "1.1.0"
 
 local floor, format, tonumber, type, pairs, ipairs = math.floor, string.format, tonumber, type, pairs, ipairs
 
@@ -242,6 +242,9 @@ ns.DEFAULTS = {
         logMail = true,
         -- farming
         farmAutoStart = false,
+        farmHud = true,            -- gold-per-hour overlay during farm sessions
+        -- price outlook
+        outlookMinPrice = 500,     -- ignore items cheaper than this (copper)
         -- minimap
         minimap = { angle = 200 },
         minimapHidden = false,
@@ -253,6 +256,8 @@ ns.DEFAULTS = {
     chars = {},
     vendorBuy = {},      -- itemID -> cheapest merchant price seen (per unit)
     noVendor = {},       -- itemID -> true when a merchant refused to buy it
+    recipes = {},        -- recipeID -> recipe, from every character (for the price outlook)
+    itemNames = {},      -- lower-case item name -> itemID
 }
 
 ns.REALM_DEFAULTS = {
@@ -267,6 +272,9 @@ ns.REALM_DEFAULTS = {
     gold = {},           -- [day] = { inc = {}, exp = {} } by source
     farm = { sessions = {} },
     shopping = {},       -- itemID -> qty to buy
+    invest = {},         -- itemID -> { qty, cost, t }: bought from the price outlook
+    investRealized = 0,  -- profit from investments sold
+    outlookHide = {},    -- itemID -> day it shows again
 }
 
 local function merge(dst, src)

@@ -712,6 +712,51 @@ function GetProfessionInfo(i)
     return p[1], 1, 300, 300, 0, 0, p[2]
 end
 
+-- Calendar: M.holidays = { { title, startY, startM, startD, endY, endM, endD } }; the shown month is the
+-- current one unless M.calendarShown = { year, month }.
+M.holidays = {}
+C_DateAndTime = {}
+function C_DateAndTime.GetCurrentCalendarTime()
+    local t = os.date("!*t", time())
+    return { year = t.year, month = t.month, monthDay = t.day, weekday = t.wday, hour = t.hour, minute = t.min }
+end
+C_Calendar = {}
+M.calendarOpened = 0
+function C_Calendar.OpenCalendar() M.calendarOpened = M.calendarOpened + 1 end
+local function shownMonth(offset)
+    local now = C_DateAndTime.GetCurrentCalendarTime()
+    local y, m = now.year, now.month
+    if M.calendarShown then y, m = M.calendarShown[1], M.calendarShown[2] end
+    local idx = y * 12 + (m - 1) + offset
+    return math.floor(idx / 12), idx % 12 + 1
+end
+local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+local function numDays(y, m)
+    if m == 2 and (y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0)) then return 29 end
+    return DAYS[m]
+end
+function C_Calendar.GetMonthInfo(offset)
+    local y, m = shownMonth(offset or 0)
+    return { year = y, month = m, numDays = numDays(y, m), firstWeekday = 1 }
+end
+local function dayEvents(offset, day)
+    local y, m = shownMonth(offset)
+    local key = y * 10000 + m * 100 + day
+    local out = {}
+    for _, h in ipairs(M.holidays) do
+        local s = h[2] * 10000 + h[3] * 100 + h[4]
+        local e = h[5] * 10000 + h[6] * 100 + h[7]
+        if key >= s and key <= e then
+            out[#out + 1] = { title = h[1], calendarType = "HOLIDAY", eventType = 0,
+                startTime = { year = h[2], month = h[3], monthDay = h[4], hour = 4, minute = 0 },
+                endTime = { year = h[5], month = h[6], monthDay = h[7], hour = 4, minute = 0 } }
+        end
+    end
+    return out
+end
+function C_Calendar.GetNumDayEvents(offset, day) return #dayEvents(offset, day) end
+function C_Calendar.GetDayEvent(offset, day, i) return dayEvents(offset, day)[i] end
+
 M.recipes = {}   -- recipeID -> { name, out, min, max, mats = { {id, qty} }, learned }
 M.profession = "Alchemy"
 C_TradeSkillUI = {}

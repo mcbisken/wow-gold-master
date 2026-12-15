@@ -1,22 +1,92 @@
--- Farming: a session tracker with real gold per hour, and the farm guide valued at your prices.
+-- Farming: a session tracker with real gold per hour, and the farm guide: what each guide says a farm
+-- makes (quoted with source and date), what its drops are worth at your prices, and what you measured.
 local _, ns = ...
 local W, UI = ns.W, ns.UI
 
-local KIND = { mobs = "Mobs", gathering = "Gathering", dungeon = "Dungeon" }
+local KIND = { mobs = "Mobs", gathering = "Gathering", dungeon = "Dungeon", weekly = "Weekly" }
+local BASIS = { timed = "timed", model = "modelled", claim = "no method given" }
+local filter = "all"
+local selectedKey
+
+local function gold(copper)
+    if not copper then return "-" end
+    return math.floor(copper / 10000 + 0.5) .. "g"
+end
+
+local function rangeText(r)
+    if not r then return "|cff9d9d9d-|r" end
+    local lo, hi = math.floor(r.lo / 10000 + 0.5), math.floor(r.hi / 10000 + 0.5)
+    local text = lo == hi and (lo .. "g") or (lo .. "-" .. hi .. "g")
+    if r.weekly then text = text .. "/wk" end
+    return r.timed and text or ("|cffb0b0b0" .. text .. "|r")
+end
+
+function UI.FarmTooltip(tip, e)
+    local f = e.farm
+    tip:SetText(f.name, 1, 0.82, 0.2)
+    tip:AddLine(f.zone .. (f.where and (" - " .. f.where) or "") .. ", level " .. f.level, 1, 1, 1, true)
+    if f.needs then tip:AddLine("Needs: " .. f.needs, 1, 0.6, 0.4, true) end
+    if f.note then tip:AddLine(f.note, 0.9, 0.9, 0.9, true) end
+    local list = f.gph or f.weekly
+    if list and #list > 0 then
+        tip:AddLine(" ")
+        tip:AddLine(f.weekly and "What the guides say (gold per week):" or "What the guides say (gold per hour):", 1, 0.82, 0.2)
+        for _, g in ipairs(list) do
+            local src = ns.FARM_SOURCES[g[3]] or { name = g[3], date = "" }
+            local range = g[1] == g[2] and tostring(g[1]) or (g[1] .. "-" .. g[2])
+            tip:AddDoubleLine(range .. "g  " .. (BASIS[g[4]] or g[4]) .. (g[5] and (": " .. g[5]) or ""),
+                src.name .. ", " .. src.date, 1, 1, 1, 0.6, 0.6, 0.6)
+        end
+    end
+    if f.model then
+        tip:AddLine(" ")
+        local est, lines = ns.Farm.Estimate(f)
+        tip:AddLine(string.format("At your prices (model: %d %s an hour, named drops only):", f.model.rate, f.model.per), 1, 0.82, 0.2, true)
+        for _, l in ipairs(lines or {}) do
+            tip:AddDoubleLine(string.format("%.1f x %s", l.perHour, ns.Names.Label(l.ref)),
+                l.value and ns.money(l.value) or "no price", 1, 1, 1, 1, 1, 1)
+        end
+        if est then tip:AddDoubleLine("Total", ns.money(est) .. " per hour", 1, 0.82, 0.2, 1, 0.82, 0.2) end
+        tip:AddLine("Coin, greys and random greens come on top.", 0.6, 0.6, 0.6, true)
+    end
+    if #e.items > 0 then
+        tip:AddLine(" ")
+        tip:AddLine("Drops at your prices:", 1, 0.82, 0.2)
+        for _, it in ipairs(e.items) do
+            tip:AddDoubleLine(ns.Names.Label(it.ref), (it.worth and ns.money(it.worth) or "no price") ..
+                "  |cff9d9d9d" .. it.qty .. " on AH|r", 1, 1, 1, 1, 1, 1)
+        end
+    end
+    tip:AddLine(" ")
+    if e.measured then
+        tip:AddLine(string.format("You: %d session(s)%s, %s per hour on average, best %s.", e.measured.sessions,
+            e.measured.byZone and (" in " .. f.zone .. " (not tied to a farm)") or "",
+            ns.money(e.measured.gph), ns.money(e.measured.best)), 0.3, 1, 0.3, true)
+    else
+        tip:AddLine("Click to select, then Start session to measure it yourself.", 0.7, 0.7, 0.7, true)
+    end
+end
 
 UI.AddTab({
     key = "farming", label = "Farming",
     build = function(f)
         UI.Header(f, "Farm session")
-        f.toggle = W.Button(f, "Start session", 140, 26, function() ns.Farm.Toggle() end)
+        f.toggle = W.Button(f, "Start session", 160, 26, function()
+            if ns.Farm.session then ns.Farm.Stop() else ns.Farm.Start(selectedKey) end
+        end)
         f.toggle:SetPoint("TOPLEFT", 4, -30)
+        f.toggle.tip = "Counts looted gold and items until you stop. Select a farm below first to credit the session to it."
         f.stats = W.Label(f, "", nil, W.C.text)
         f.stats:SetPoint("LEFT", f.toggle, "RIGHT", 12, 0)
-        f.stats:SetWidth(560)
-        f.items = W.Table(f, 726, 130, {
+        f.stats:SetWidth(550)
+        f.items = W.Table(f, 726, 96, {
             { title = "Looted", width = 260, text = function(e) return UI.ItemText(e.id) end },
             { title = "Qty", width = 60, align = "RIGHT", text = function(e) return e.qty end },
             { title = "Value", width = 110, align = "RIGHT", text = function(e) return ns.moneyShort(e.value) end },
+            { title = "Per hour", width = 110, align = "RIGHT", text = function(e)
+                local s = ns.Farm.Summary()
+                return s and ns.moneyShort(e.value / math.max(s.duration / 3600, 1 / 60)) or "-"
+            end },
             { title = "Best sold at", width = 120, text = function(e)
                 local _, src = ns.Prices.Worth(e.id)
                 return src == "ah" and "Auction house" or src == "vendor" and "Vendor" or src == "de" and "Disenchant" or "-"
@@ -26,52 +96,60 @@ UI.AddTab({
         f.items.onEnter = function(e, tip) UI.ItemTooltip(e.id, tip) end
 
         local g = W.Label(f, "Farm guide", "big", W.C.gold)
-        g:SetPoint("TOPLEFT", f.items, "BOTTOMLEFT", 0, -14)
-        UI.Note(f, "Valued at your realm's scanned prices. \"Your gph\" is what your own sessions in that zone made. "
-            .. "The routes are classic knowledge; Forever may differ, so trust your measured numbers.", g, 0, -4, 720)
-        f.guide = W.Table(f, 726, 200, {
-            { title = "Farm", width = 220, text = function(e) return e.farm.name end },
-            { title = "Zone", width = 120, text = function(e) return e.farm.zone end },
-            { title = "Level", width = 50, text = function(e) return e.farm.level end },
-            { title = "Type", width = 70, text = function(e) return KIND[e.farm.kind] or e.farm.kind end },
-            { title = "Best drop", width = 90, align = "RIGHT", text = function(e) return ns.moneyShort(e.best) end },
-            { title = "Avg drop", width = 80, align = "RIGHT", text = function(e) return ns.moneyShort(e.avg) end },
-            { title = "Your gph", width = 90, align = "RIGHT", text = function(e)
-                return e.measured and ns.moneyShort(e.measured.gph) or "|cff9d9d9d-|r"
-            end },
+        g:SetPoint("TOPLEFT", f.items, "BOTTOMLEFT", 0, -10)
+        f.filter = W.Cycle(f, 150, { { "all", "Show: all farms" }, { "mobs", "Show: mobs" },
+            { "gathering", "Show: gathering" }, { "dungeon", "Show: dungeons" }, { "levelling", "Show: under level 50" },
+            { "weekly", "Show: weekly" } },
+            function() return filter end, function(v) filter = v; UI.Refresh("farming") end)
+        f.filter:SetPoint("TOPRIGHT", f.items, "BOTTOMRIGHT", 0, -8)
+        UI.Note(f, "\"Guides\" quotes public guides (grey: no timed source; the tooltip has every figure with its source "
+            .. "and date). \"Your prices\" values the named drops at your realm's prices. \"You\" is what your own "
+            .. "sessions made. Trust your own number over the guides.", g, 0, -4, 560)
+        f.guide = W.Table(f, 726, 236, {
+            { title = "Farm", width = 196, text = function(e) return e.farm.name end, sort = function(e) return e.farm.name end },
+            { title = "Zone", width = 118, text = function(e) return e.farm.zone end, sort = function(e) return e.farm.zone end },
+            { title = "Level", width = 62, text = function(e) return e.farm.level end },
+            { title = "Type", width = 64, text = function(e) return KIND[e.farm.kind] or e.farm.kind end },
+            { title = "Guides", width = 86, align = "RIGHT", text = function(e) return rangeText(e.range) end,
+              sort = function(e) return e.range and e.range.mid end },
+            { title = "Your prices", width = 86, align = "RIGHT", text = function(e)
+                return e.estimate and gold(e.estimate) or "|cff9d9d9d-|r"
+            end, sort = function(e) return e.estimate end },
+            { title = "You", width = 86, align = "RIGHT", text = function(e)
+                if not e.measured then return "|cff9d9d9d-|r" end
+                return (e.measured.byZone and "|cffb0ffb0~" or "|cff4dff4d") .. gold(e.measured.gph) .. "|r"
+            end, sort = function(e) return e.measured and e.measured.gph end },
         })
-        f.guide:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -34)
-        f.guide.onEnter = function(e, tip)
-            tip:SetText(e.farm.name, 1, 0.82, 0.2)
-            tip:AddLine(e.farm.zone .. ", level " .. e.farm.level, 1, 1, 1)
-            if e.farm.needs then tip:AddLine("Needs: " .. e.farm.needs, 1, 0.5, 0.5, true) end
-            tip:AddLine(e.farm.note, 0.9, 0.9, 0.9, true)
-            tip:AddLine(" ")
-            for _, it in ipairs(e.items) do
-                tip:AddDoubleLine(ns.Items.Name(it.id), (it.worth and ns.money(it.worth) or "no price") ..
-                    "  |cff9d9d9d" .. it.qty .. " on AH|r", 1, 1, 1, 1, 1, 1)
-            end
-            if e.measured then
-                tip:AddLine(" ")
-                tip:AddLine(string.format("Your %d session(s) here: %s per hour on average, best %s.", e.measured.sessions,
-                    ns.money(e.measured.gph), ns.money(e.measured.best)), 0.3, 1, 0.3, true)
-            end
+        f.guide:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -46)
+        f.guide.onEnter = function(e, tip) UI.FarmTooltip(tip, e) end
+        f.guide.onClick = function(e)
+            selectedKey = (selectedKey ~= e.farm.key) and e.farm.key or nil
+            if ns.Farm.session then ns.Farm.SetFarm(selectedKey) end
+            UI.Refresh("farming")
         end
     end,
     refresh = function(f)
         local sum = ns.Farm.Summary()
+        local sel = selectedKey and ns.Farm.Find(selectedKey)
         if sum then
+            local farm = sum.farm and ns.Farm.Find(sum.farm)
             f.toggle:SetText("Stop session")
             f.stats:SetText(string.format("%s  |  %d min  |  gold %s + items %s = %s  |  |cffffd700%s per hour|r",
-                sum.zone, math.floor(sum.duration / 60), ns.money(sum.money), ns.money(sum.itemValue),
-                ns.money(sum.total), ns.money(sum.gph)))
+                farm and farm.name or sum.zone, math.floor(sum.duration / 60), ns.money(sum.money),
+                ns.money(sum.itemValue), ns.money(sum.total), ns.money(sum.gph)))
             f.items:SetData(sum.items)
         else
-            f.toggle:SetText("Start session")
-            f.stats:SetText("Start a session when you begin farming; loot, gold and gold per hour are counted.")
+            f.toggle:SetText(sel and "Start: " .. sel.name or "Start session")
+            f.stats:SetText(sel and ("Selected: " .. sel.name .. ". Start when you begin farming.")
+                or "Start a session when you begin farming; loot, gold and gold per hour are counted.")
             f.items:SetData({}, "No session running.")
         end
-        f.guide:SetData(ns.Farm.Guide())
+        local rows = ns.Farm.Guide(filter)
+        f.guide.selected = nil
+        for _, e in ipairs(rows) do
+            if e.farm.key == selectedKey then f.guide.selected = e end
+        end
+        f.guide:SetData(rows)
     end,
 })
 

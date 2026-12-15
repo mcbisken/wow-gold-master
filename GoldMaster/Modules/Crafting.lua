@@ -30,6 +30,7 @@ local function learn()
                     n = info.name or sch.name, p = profName, o = sch.outputItemID,
                     q = ((sch.quantityMin or 1) + (sch.quantityMax or sch.quantityMin or 1)) / 2, m = mats,
                 }
+                ns.db.recipes[recipeID] = recipes[recipeID]   -- the price outlook uses every character's
                 n = n + 1
             end
         end

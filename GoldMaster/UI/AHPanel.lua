@@ -52,17 +52,31 @@ local function build()
     p.cancel:SetPoint("TOPLEFT", 10, y - 14)
 
     y = y - 70
-    local dl = W.Label(p, "Top deals", "small", W.C.gold)
-    dl:SetPoint("TOPLEFT", 10, y)
+    -- the list at the bottom: top deals, or items that might rise (price outlook)
+    p.mode = "deals"
+    p.modeBtn = W.Button(p, "Top deals (click: might rise)", WIDTH - 20, 18, function()
+        p.mode = p.mode == "deals" and "outlook" or "deals"
+        Panel.Refresh()
+    end)
+    p.modeBtn:SetPoint("TOPLEFT", 10, y + 4)
     p.deals = W.Table(p, WIDTH - 20, 120, {
         { title = "Item", width = 150, text = function(d) return UI.ItemText(d.id) end },
-        { title = "Profit", width = 96, align = "RIGHT", text = function(d) return ns.moneyShort(d.profit) end },
+        { title = "Profit / why", width = 96, align = "RIGHT", text = function(d)
+            if p.mode == "deals" then return ns.moneyShort(d.profit) end
+            return d.gain and ns.pct(d.gain) or string.format("score %.1f", d.score)
+        end },
     })
-    p.deals:SetPoint("TOPLEFT", 10, y - 14)
+    p.deals:SetPoint("TOPLEFT", 10, y - 16)
     p.deals.onClick = function(d, button)
-        if button == "RightButton" then ns.Deals.Skip(d.id) else ns.Buy.Set(ns.Deals.Target(d)) end
+        if p.mode == "deals" then
+            if button == "RightButton" then ns.Deals.Skip(d.id) else ns.Buy.Set(ns.Deals.Target(d)) end
+        else
+            if button == "RightButton" then ns.Outlook.Hide(d.id) else ns.Buy.Set(ns.Outlook.Target(d, 20)) end
+        end
     end
-    p.deals.onEnter = function(d, tip) UI.ItemTooltip(d.id, tip) end
+    p.deals.onEnter = function(d, tip)
+        if p.mode == "deals" then UI.ItemTooltip(d.id, tip) else UI.OutlookTooltip(tip, d) end
+    end
     p:Hide()
     Panel.frame = p
     return p
@@ -80,11 +94,17 @@ function Panel.Refresh()
         p.scanStatus:SetText(s.message or ("Last scan " .. ns.ago(ns.realm.lastScan)))
     end
     p.snipe:SetText(ns.Sniper.running and "Stop sniping" or "Start sniping")
-    p.deals:SetData(ns.copy(ns.Deals.list, 30), "Scan to find deals.")
+    if p.mode == "deals" then
+        p.modeBtn:SetText("Top deals (click: might rise)")
+        p.deals:SetData(ns.copy(ns.Deals.list, 30), "Scan to find deals.")
+    else
+        p.modeBtn:SetText("Might rise (click: top deals)")
+        p.deals:SetData(ns.copy(ns.Outlook.Build(), 30), "Nothing points up yet.")
+    end
 end
 
 local refreshSoon = ns.debounce(0.25, Panel.Refresh)
-for _, m in ipairs({ "SCAN_STATE", "SCAN_PROGRESS", "DEALS_CHANGED", "SNIPE_STATE", "BUY_STATE" }) do
+for _, m in ipairs({ "SCAN_STATE", "SCAN_PROGRESS", "DEALS_CHANGED", "SNIPE_STATE", "BUY_STATE", "OUTLOOK_CHANGED" }) do
     ns.listen(m, refreshSoon)
 end
 

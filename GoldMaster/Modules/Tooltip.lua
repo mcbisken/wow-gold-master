@@ -37,6 +37,12 @@ function Tooltip.Lines(itemID, count)
     if buy and p and p.market and buy < p.market then
         lines[#lines + 1] = { "|cff20ff20Cheaper at a vendor|r", ns.money(buy) }
     end
+    local outlook = ns.Outlook.Peek(itemID)
+    if outlook then
+        local why = {}
+        for _, r in ipairs(outlook.reasons) do why[#why + 1] = r.kind end
+        lines[#lines + 1] = { "|cff20ff20Might rise|r", GREY .. table.concat(why, ", ") .. " (Price outlook tab)|r" }
+    end
     for _, r in ipairs(ns.Crafting.ForOutput(itemID)) do
         if r.cost and #r.missing == 0 then
             local per = r.cost / math.max(1, r.qty or 1)

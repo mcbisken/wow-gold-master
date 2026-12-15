@@ -15,18 +15,16 @@ local function seenSet()
     return ns.realm.mailSeen
 end
 
--- Item name -> itemID, from items the price database knows (sale mails only carry the name).
-local nameIndex
+-- Item name -> itemID (sale mails only carry the name): the shared name index, or a walk over the price
+-- database when the name isn't indexed yet.
 local function idFromName(name)
     if not name then return nil end
-    if not nameIndex then
-        nameIndex = {}
-        for itemID in pairs(ns.realm.prices) do
-            local n = C_Item.GetItemNameByID(itemID)
-            if n then nameIndex[n] = itemID end
-        end
+    local id = ns.Names.Find(name)
+    if id then return id end
+    for itemID in pairs(ns.realm.prices) do
+        if ns.Names.Learn(itemID) == name then return itemID end
     end
-    return nameIndex[name]
+    return nil
 end
 
 local function logInbox()
@@ -111,7 +109,6 @@ function Mail.Stop() Mail.collecting = false end
 
 ns.on("MAIL_SHOW", function()
     Mail.open = true
-    nameIndex = nil
     ns.emit("MAIL_OPEN", true)
 end)
 

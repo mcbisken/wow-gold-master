@@ -1,6 +1,7 @@
 -- Price database, per realm and faction.
 --   prices[itemID] = { m = cheapest buyout per unit at the last scan, q = units on sale, t = when,
---                      d = { [day] = cheapest price seen that day } }
+--                      d = { [day] = cheapest price seen that day },
+--                      qd = { [day] = units on sale at that day's last full scan } (added in 1.1) }
 -- "Market value" is the median of the daily minimums over the last 14 days: one cheap lure listing or
 -- one empty day doesn't move it much.
 local _, ns = ...
@@ -23,9 +24,13 @@ local function median(list)
 end
 
 local function prune(entry, today)
-    if not entry.d then return end
-    for day in pairs(entry.d) do
-        if day < today - KEEP_DAYS then entry.d[day] = nil end
+    for _, field in ipairs({ "d", "qd" }) do
+        local t = entry[field]
+        if t then
+            for day in pairs(t) do
+                if day < today - KEEP_DAYS then t[day] = nil end
+            end
+        end
     end
 end
 
@@ -52,12 +57,16 @@ function Prices.CommitScan(seen, t)
     t = t or time()
     local prices, today, n = db(), math.floor(t / 86400), 0
     for itemID, s in pairs(seen) do
-        touch(itemID, s.min, s.qty, t)
+        local e = touch(itemID, s.min, s.qty, t)
+        e.qd = e.qd or {}
+        e.qd[today] = s.qty or 0
         n = n + 1
     end
     for itemID, e in pairs(prices) do
         if not seen[itemID] then
             e.q = 0
+            e.qd = e.qd or {}
+            e.qd[today] = 0
         end
         prune(e, today)
     end
@@ -98,6 +107,67 @@ function Prices.Get(itemID)
     local r, o = median(recent), median(older)
     if r and o and o > 0 then trend = (r - o) / o end
     return { min = e.m, market = market, qty = e.q or 0, t = e.t, days = #values, trend = trend }
+end
+
+-- Median of the daily minimums over the last `days` days (default 30): the item's longer-run level.
+-- Returns price, number of days.
+function Prices.LongRun(itemID, days)
+    local e = itemID and db() and db()[itemID]
+    if not e or not e.d then return nil, 0 end
+    local today, values = ns.today(), {}
+    for day, v in pairs(e.d) do
+        if day > today - (days or KEEP_DAYS) then values[#values + 1] = v end
+    end
+    return median(values), #values
+end
+
+-- Units on sale at the last full scan against the median of the days before.
+-- Returns now, usual, days (nil when there are fewer than 4 earlier days).
+function Prices.Supply(itemID)
+    local e = itemID and db() and db()[itemID]
+    if not e or not e.qd then return nil end
+    local last
+    for day in pairs(e.qd) do if not last or day > last then last = day end end
+    if not last then return nil end
+    local before = {}
+    for day, q in pairs(e.qd) do
+        if day < last and day >= last - 14 then before[#before + 1] = q end
+    end
+    if #before < 4 then return nil end
+    return e.qd[last], median(before), #before
+end
+
+-- 1970-01-01 was a Thursday; day 0 -> 4 (1 = Monday ... 7 = Sunday).
+function Prices.Weekday(day) return (day + 3) % 7 + 1 end
+Prices.WEEKDAYS = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }
+
+-- The item's weekly rhythm from at least 14 days of daily minimums: each weekday's average price against
+-- the item's median. Returns { [weekday] = ratio }, cheapest weekday, dearest weekday, spread
+-- (dearest / cheapest - 1), or nil.
+function Prices.WeekCycle(itemID)
+    local e = itemID and db() and db()[itemID]
+    if not e or not e.d then return nil end
+    local values, n = {}, 0
+    for _, v in pairs(e.d) do values[#values + 1] = v; n = n + 1 end
+    if n < 14 then return nil end
+    local mid = median(values)
+    if not mid or mid <= 0 then return nil end
+    local sum, count = {}, {}
+    for day, v in pairs(e.d) do
+        local w = Prices.Weekday(day)
+        sum[w] = (sum[w] or 0) + v / mid
+        count[w] = (count[w] or 0) + 1
+    end
+    local ratio, cheap, dear = {}, nil, nil
+    for w = 1, 7 do
+        if count[w] and count[w] >= 2 then
+            ratio[w] = sum[w] / count[w]
+            if not cheap or ratio[w] < ratio[cheap] then cheap = w end
+            if not dear or ratio[w] > ratio[dear] then dear = w end
+        end
+    end
+    if not cheap or cheap == dear then return nil end
+    return ratio, cheap, dear, ratio[dear] / ratio[cheap] - 1
 end
 
 function Prices.Market(itemID)

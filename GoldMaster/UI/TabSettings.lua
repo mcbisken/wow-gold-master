@@ -34,6 +34,9 @@ UI.AddTab({
         row(W.NumberSetting(f, "No competition: % of market", "noCompetitionPct", 100))
         row(W.NumberSetting(f, "Listing must beat vendor by (x)", "vendorMargin", 1))
 
+        local h4 = W.Label(f, "Price outlook", nil, W.C.gold) h4:SetPoint("TOPLEFT", 4, y) y = y - 22
+        row(W.MoneySetting(f, "Ignore items cheaper than", "outlookMinPrice", "Items under this price are left out of the price outlook."))
+
         -- right column
         local ry = -34
         local function rcheck(label, key, tip)
@@ -53,6 +56,7 @@ UI.AddTab({
         rcheck("Sell junk at merchants", "autoSellJunk")
         rcheck("Log auction sales from mail", "logMail")
         rcheck("Minimap button hidden", "minimapHidden", "Use /gold to open the window.")
+        rcheck("Gold-per-hour overlay while farming", "farmHud", "A small box with your gold per hour during a farm session.")
         rcheck("Debug messages", "debug")
 
         ry = ry - 10

@@ -15,6 +15,7 @@ Report.CHECKS = {
     { key = "junk", text = "Junk is sold and gear repaired at a merchant" },
     { key = "craft", text = "Opening a profession window fills the Crafting tab" },
     { key = "farm", text = "A farm session counts looted gold and items" },
+    { key = "calendar", text = "The in-game calendar gave holiday dates for the price outlook" },
 }
 
 local seen = {}
@@ -59,6 +60,27 @@ function Report.Text()
         has(C_MerchantFrame, "SellAllJunkItems"), has(C_TradeSkillUI, "GetRecipeSchematic"),
         has(C_AuctionHouse, "ReplicateItems"))
     add("Tooltip hook: %s", tostring(ns.Tooltip.hooked))
+    if ns.Outlook.calendar then seen.calendar = true end
+    add("Item names indexed: %d. Calendar read: %s. Outlook rows: %d, investments: %d",
+        ns.Names.Count(), ns.ago(ns.realm.calendarRead), #ns.Outlook.Build(),
+        (function() local n = 0 for _ in pairs(ns.realm.invest) do n = n + 1 end return n end)())
+    -- items whose classic ID is a different item on Forever (guide and outlook data)
+    local mism = {}
+    for id, m in pairs(ns.Names.mismatch) do
+        mism[#mism + 1] = string.format("%d is \"%s\" here, expected \"%s\"", id, m.actual, m.expected)
+    end
+    table.sort(mism)
+    add("Item IDs that differ on Forever: %s", #mism == 0 and "none seen" or table.concat(mism, "; "))
+    local unresolved = {}
+    local function check(ref)
+        if type(ref) == "table" and not ref[1] and not ns.Names.Find(ref[2]) then unresolved[ref[2]] = true end
+    end
+    for _, f in ipairs(ns.FARMS) do for _, r in ipairs(f.items or {}) do check(r) end end
+    for _, e in ipairs(ns.OUTLOOK.events) do for _, r in ipairs(e.items) do check(r) end end
+    local names = {}
+    for n in pairs(unresolved) do names[#names + 1] = n end
+    table.sort(names)
+    add("Forever-only items not seen in a scan yet: %s", #names == 0 and "none" or table.concat(names, ", "))
     add("")
     add("Seen working this session:")
     for _, c in ipairs(Report.CHECKS) do

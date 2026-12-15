@@ -4,7 +4,7 @@ local _, ns = ...
 local HELP = {
     "/gold - open the window",
     "/gold scan - scan the auction house",
-    "/gold deals | snipe | sell | craft | farm | ledger | settings - open a tab",
+    "/gold deals | snipe | sell | craft | outlook | farm | ledger | settings - open a tab",
     "/gold farm start|stop - farm session",
     "/gold price <item> - price check",
     "/gold collect - collect gold from the open mailbox",
@@ -13,7 +13,7 @@ local HELP = {
 
 local TABS = { deals = "deals", snipe = "sniper", sniper = "sniper", sell = "selling", post = "selling",
     cancel = "selling", craft = "crafting", crafting = "crafting", ledger = "ledger", settings = "settings",
-    dashboard = "dashboard" }
+    dashboard = "dashboard", outlook = "outlook", invest = "outlook" }
 
 local function priceCheck(text)
     local id = ns.UI.ResolveItem(text)

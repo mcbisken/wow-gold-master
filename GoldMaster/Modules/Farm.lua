@@ -20,11 +20,39 @@ local function zone()
     return GetRealZoneText() or GetZoneText() or "?"
 end
 
-function Farm.Start()
-    Farm.session = { start = time(), zone = zone(), money = 0, items = {}, zones = {} }
+function Farm.Find(key)
+    for _, f in ipairs(ns.FARMS) do if f.key == key then return f end end
+end
+
+-- The farm a session in this zone most likely is: the only guide farm in the zone, if there's one.
+local function guessFarm(z)
+    local found
+    for _, f in ipairs(ns.FARMS) do
+        if f.zone == z and f.kind ~= "weekly" then
+            if found then return nil end
+            found = f
+        end
+    end
+    return found and found.key
+end
+
+-- farmKey (optional): the guide farm this session is for, so its gold per hour is credited to it.
+function Farm.Start(farmKey)
+    if Farm.session then Farm.Stop() end
+    local z = zone()
+    if farmKey and not Farm.Find(farmKey) then farmKey = nil end
+    Farm.session = { start = time(), zone = z, money = 0, items = {}, zones = {}, farm = farmKey or guessFarm(z) }
     snapshot = ns.Items.BagCounts()
-    ns.print("Farm session started in %s.", Farm.session.zone)
+    local f = Farm.session.farm and Farm.Find(Farm.session.farm)
+    ns.print("Farm session started%s in %s.", f and (": " .. f.name) or "", z)
     ns.emit("FARM_STATE", true)
+end
+
+-- Which guide farm the running session counts for (nil: none, by zone only).
+function Farm.SetFarm(farmKey)
+    if not Farm.session then return end
+    Farm.session.farm = farmKey and Farm.Find(farmKey) and farmKey or nil
+    ns.emit("FARM_UPDATE")
 end
 
 -- { duration (s), money, itemValue, total, gph, items = { {id, qty, value} } }
@@ -42,7 +70,7 @@ function Farm.Summary(s)
     local total = s.money + itemValue
     local hours = math.max(duration / 3600, 1 / 60)
     return { duration = duration, money = s.money, itemValue = itemValue, total = total,
-             gph = total / hours, items = items, zone = s.zone }
+             gph = total / hours, items = items, zone = s.zone, farm = s.farm }
 end
 
 function Farm.Stop()
@@ -54,8 +82,8 @@ function Farm.Stop()
     snapshot = nil
     if sum.duration >= 60 then
         local list = ns.realm.farm.sessions
-        list[#list + 1] = { start = s.start, stop = s.stop, zone = s.zone, money = s.money, items = s.items,
-                            value = math.floor(sum.total), gph = math.floor(sum.gph) }
+        list[#list + 1] = { start = s.start, stop = s.stop, zone = s.zone, farm = s.farm, money = s.money,
+                            items = s.items, value = math.floor(sum.total), gph = math.floor(sum.gph) }
         while #list > MAX_SESSIONS do table.remove(list, 1) end
     end
     ns.print("Farm session over: %s in %d min (%s per hour).", ns.money(sum.total), math.floor(sum.duration / 60),
@@ -98,48 +126,122 @@ ns.on("ZONE_CHANGED_NEW_AREA", function()
     if Farm.session then Farm.session.zones[zone()] = true end
 end)
 
+local function addSession(acc, s)
+    acc.sessions = acc.sessions + 1
+    acc.seconds = acc.seconds + (s.stop - s.start)
+    acc.value = acc.value + s.value
+    acc.best = math.max(acc.best, s.gph or 0)
+end
+
+local function finish(acc)
+    acc.gph = acc.value / math.max(acc.seconds / 3600, 1 / 60)
+    return acc
+end
+
 -- Measured gold per hour by zone: zone -> { sessions, gph (average weighted by time), best }
 function Farm.ByZone()
     local out = {}
     for _, s in ipairs(ns.realm.farm.sessions) do
-        local z = out[s.zone] or { sessions = 0, seconds = 0, value = 0, best = 0 }
-        z.sessions = z.sessions + 1
-        z.seconds = z.seconds + (s.stop - s.start)
-        z.value = z.value + s.value
-        z.best = math.max(z.best, s.gph or 0)
-        out[s.zone] = z
+        out[s.zone] = out[s.zone] or { sessions = 0, seconds = 0, value = 0, best = 0 }
+        addSession(out[s.zone], s)
     end
-    for _, z in pairs(out) do
-        z.gph = z.value / math.max(z.seconds / 3600, 1 / 60)
-    end
+    for _, z in pairs(out) do finish(z) end
     return out
 end
 
--- The farm guide, each farm valued at today's prices: average worth of its listed drops and how many
--- of them are on sale (a hint of demand), plus your measured gold per hour in that zone.
-function Farm.Guide()
-    local zones = Farm.ByZone()
+-- Measured gold per hour for one guide farm: sessions started for it, or else (marked byZone) sessions
+-- in its zone that weren't tied to any farm.
+function Farm.Measured(f)
+    local own = { sessions = 0, seconds = 0, value = 0, best = 0 }
+    local zoneOnly = { sessions = 0, seconds = 0, value = 0, best = 0, byZone = true }
+    for _, s in ipairs(ns.realm.farm.sessions) do
+        if s.farm == f.key then
+            addSession(own, s)
+        elseif not s.farm and s.zone == f.zone then
+            addSession(zoneOnly, s)
+        end
+    end
+    if own.sessions > 0 then return finish(own) end
+    if zoneOnly.sessions > 0 then return finish(zoneOnly) end
+    return nil
+end
+
+local GOLD = 10000
+
+-- The guide's quoted figures for a farm, summed up: { lo, hi, mid (median of the sources' midpoints, in
+-- copper), timed (true if any source timed it), weekly }.
+function Farm.GuideRange(f)
+    local list = f.gph or f.weekly
+    if not list or #list == 0 then return nil end
+    local lo, hi, mids, timed = math.huge, 0, {}, false
+    for _, g in ipairs(list) do
+        lo = math.min(lo, g[1])
+        hi = math.max(hi, g[2])
+        mids[#mids + 1] = (g[1] + g[2]) / 2
+        if g[4] == "timed" then timed = true end
+    end
+    table.sort(mids)
+    local n = #mids
+    local mid = n % 2 == 1 and mids[(n + 1) / 2] or (mids[n / 2] + mids[n / 2 + 1]) / 2
+    return { lo = lo * GOLD, hi = hi * GOLD, mid = mid * GOLD, timed = timed, weekly = f.weekly ~= nil }
+end
+
+-- Gold per hour from the farm's drop model at your prices (what you'd get selling the named drops),
+-- or nil without a model. Returns copper per hour, { {id or ref, per hour, value per hour} }, unpriced.
+function Farm.Estimate(f)
+    local m = f.model
+    if not m then return nil end
+    local total, lines, unpriced = 0, {}, 0
+    for _, d in ipairs(m.drops) do
+        local ref, chance, count = d[1], d[2], d[3] or 1
+        local perHour = m.rate * chance * count
+        local id = ns.Names.Resolve(ref)
+        local worth = id and ns.Prices.Worth(id)
+        if worth then
+            total = total + perHour * worth
+        else
+            unpriced = unpriced + 1
+        end
+        lines[#lines + 1] = { ref = ref, id = id, perHour = perHour, value = worth and perHour * worth or nil }
+    end
+    if unpriced == #m.drops then return nil, lines, unpriced end
+    return math.floor(total), lines, unpriced
+end
+
+-- The farm guide, each farm valued at today's prices: { farm, items = { {ref, id, worth, qty} }, best,
+-- avg, range (guide), estimate (at your prices), measured }. Farms you measured rank first, then by the
+-- best number known for them; weekly farms go last.
+function Farm.Guide(kind)
     local out = {}
     for _, f in ipairs(ns.FARMS) do
-        local sum, priced, items = 0, 0, {}
-        for _, id in ipairs(f.items) do
-            local worth = ns.Prices.Worth(id)
-            local p = ns.Prices.Get(id)
-            items[#items + 1] = { id = id, worth = worth, qty = p and p.qty or 0 }
-            if worth then sum = sum + worth; priced = priced + 1 end
+        local lvl = tonumber(tostring(f.level):match("%d+"))
+        if not kind or kind == "all" or f.kind == kind or (kind == "levelling" and lvl and lvl < 50) then
+            local sum, priced, items, best = 0, 0, {}, 0
+            for _, ref in ipairs(f.items or {}) do
+                local id = ns.Names.Resolve(ref)
+                local worth = id and ns.Prices.Worth(id)
+                local p = id and ns.Prices.Get(id)
+                items[#items + 1] = { ref = ref, id = id, worth = worth, qty = p and p.qty or 0 }
+                if worth then
+                    sum, priced = sum + worth, priced + 1
+                    best = math.max(best, worth)
+                end
+            end
+            out[#out + 1] = {
+                farm = f, items = items, avg = priced > 0 and sum / priced or nil, best = best > 0 and best or nil,
+                range = Farm.GuideRange(f), estimate = Farm.Estimate(f), measured = Farm.Measured(f),
+            }
         end
-        out[#out + 1] = {
-            farm = f, items = items, avg = priced > 0 and sum / priced or nil, best = nil,
-            measured = zones[f.zone],
-        }
-        local best = 0
-        for _, it in ipairs(items) do if it.worth and it.worth > best then best = it.worth end end
-        out[#out].best = best > 0 and best or nil
+    end
+    local function score(e)
+        if e.farm.kind == "weekly" then return -1 end
+        if e.measured then return 1e12 + e.measured.gph end
+        return math.max(e.estimate or 0, e.range and e.range.mid or 0)
     end
     table.sort(out, function(a, b)
-        local ma, mb = a.measured and a.measured.gph or -1, b.measured and b.measured.gph or -1
-        if ma ~= mb then return ma > mb end
-        return (a.avg or 0) > (b.avg or 0)
+        local sa, sb = score(a), score(b)
+        if sa ~= sb then return sa > sb end
+        return a.farm.name < b.farm.name
     end)
     return out
 end
